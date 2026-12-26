@@ -1,0 +1,31 @@
+# per-machine identity and disk layout: never commit
+config/machine.env
+# build outputs, ESP backups, local tool caches
+build/
+out/
+*.img
+*.raw
+*.dmg
+*.bin
+*.efi
+*.exe
+*.fd
+*.adt
+*.bundle/
+*.macho
+*.trustcache
+*.gpuaddon
+*.log
+*.ppm
+screen-*.png
+*.o
+__pycache__/
+# reference clones (tools/fetch-refs.sh)
+refs/
+# Apple / vendor files must never be committed
+apple/
+*.ipsw
+*.mbn
+*.jsn
+*.elf
+.DS_Store

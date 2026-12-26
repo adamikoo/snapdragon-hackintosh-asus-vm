@@ -1,0 +1,57 @@
+# UniXNU boot menu for ASUS Vivobook S 15 S5507QA (X1E-78-100, 16 GB).
+# Copied to <ESP>/EFI/UniXNU/unixnu.toml by tools/asus/build-asus.sh / deploy step.
+# Board profile: config/boards/asus-vivobook-s15-s5507qa.json (panel 2880x1620 60 Hz only,
+# 12 cores, 16 GB RAM -> x1e-gpu-va-gib=4). No 90 Hz / DPU timing-switch flags: the ASUS
+# panel timings are not verified on hardware yet (X1E_ASUS_PANEL=1 fails closed).
+version = 1
+
+[boot]
+timeout = 8
+fallback_timeout = 8
+connect_all = true
+default = "macos-asus-safe"
+
+[ui]
+title = "Snapdragon Hackintosh - ASUS Vivobook S 15"
+theme = "oc-like"
+console = "auto"
+
+[[driver]]
+path = "Drivers/DarwinBoot.efi"
+connect = false
+enabled = true
+
+# First boot / fallback. CPU graphics, 60 Hz, native drivers that do not depend on the
+# GPU or on panel timing changes. Use this entry to bring up the ASUS laptop first.
+[[entry]]
+id = "macos-asus-safe"
+title = "macOS 27 (ASUS safe: CPU graphics, 60 Hz)"
+type = "xnu"
+path = "Payloads/kc-x1e.macho"
+args = "-v vc-text=1 cpus=12 sheng-smp=1 rootauth=0 amfi_get_out_of_my_way=1 lp-sip0=2050 droidvm-display-hz=60 droidvm-timebase-hz=24000000 x1e-panic-wait=25 k27-deny-exec=/usr/libexec/mobileactivationd,/usr/libexec/ospredictiond x1e-hid-irq=2 x1e-touch-native=0 x1e-batt=1 x1e-backlight=1 x1e-cpufreq=3 x1e-gpu-va-gib=4"
+enabled = true
+
+# Native Adreno path for the ASUS board (needs NativeAdrenoMetalV2.bundle installed).
+# The display stays at the firmware boot refresh rate until ASUS panel timings are captured.
+# Wi-Fi/BT/audio/NPU stay off until their ASUS-specific evidence is collected; see the guide.
+[[entry]]
+id = "macos-asus"
+title = "macOS 27 (ASUS native GPU, 60 Hz)"
+type = "xnu"
+path = "Payloads/kc-x1e.macho"
+args = "-v vc-text=1 cpus=12 sheng-smp=1 rootauth=0 amfi_get_out_of_my_way=1 lp-sip0=2050 droidvm-display-hz=60 droidvm-timebase-hz=24000000 ca-free-wakeup=1 ca-triple-buffer=1 x1e-panic-wait=25 k27-deny-exec=/usr/libexec/mobileactivationd,/usr/libexec/ospredictiond x1e-native-metal=1 x1e-fb-bgra=1 x1e-gpu-irq=1 x1e-gpu-dcvs=1 x1e-dpu-irq=1 x1e-dpu-flip=2 x1e-scale=1 x1e-gpu-va-gib=4 x1e-relbuf-info=1 x1e-surface-fence=1 x1e-gpu-preempt=3 x1e-hid-irq=2 x1e-touch-native=0 x1e-cpufreq=3 x1e-memlat=1 x1e-batt=1 x1e-backlight=1 x1e-dpu-pcc=1 x1e-dpu-10bit=1 x1e-ssbs=1 x1e-input-boost=1 x1e-gpu-2m-pages=1 x1e-gpu-dcvs-min=2 x1e-gpu-dcvs-swap-opp=6 x1e-gpu-bw-fix=1 x1e-gpu-llcc=1 x1e-gpu-pt-wb=1 x1e-gpu-actlr=0x303 x1e-iomfb-hwscale=1 x1e-gpu-anim-opp=10"
+enabled = true
+
+[[entry]]
+id = "exit"
+title = "Exit to firmware boot manager"
+type = "action"
+action = "exit"
+enabled = true
+
+[[entry]]
+id = "reset"
+title = "Restart"
+type = "action"
+action = "reset"
+enabled = true

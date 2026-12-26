@@ -1,0 +1,55 @@
+# UniXNU boot menu for the Windows ARM64 hosted VM (QEMU aarch64 virt, software rendering).
+# This menu carries NO Snapdragon hardware flags: the VM has no Adreno, ADSP, WCN7850,
+# GENI I2C, DPU or NVMe controller. Graphics are virtio-gpu / ramfb with CPU rendering
+# (or the guest's CPU Metal bundle). See docs/en/asus-s5507qa-vm.md.
+# The guest KC must be a k27 build that includes AppleVirtualPlatform + virtio drivers
+# (prepared with the DroidVM/xnulinux toolchain); the bare-metal X1E KC will not boot here.
+version = 1
+
+[boot]
+timeout = 8
+fallback_timeout = 8
+connect_all = true
+default = "macos-vm"
+
+[ui]
+title = "Snapdragon Hackintosh - Windows ARM64 VM (software rendering)"
+theme = "oc-like"
+console = "auto"
+
+[[driver]]
+path = "Drivers/DarwinBoot.efi"
+connect = false
+enabled = true
+
+# Default VM entry: virtio-gpu scanout, 8 vCPUs, 8 GiB guest RAM.
+[[entry]]
+id = "macos-vm"
+title = "macOS 27 VM (virtio-gpu, software rendering)"
+type = "xnu"
+path = "Payloads/kc-x1e.macho"
+args = "-v vc-text=1 cpus=8 rootauth=0 amfi_get_out_of_my_way=1 lp-sip0=2050 droidvm-display-hz=60 droidvm-display-virtio-gpu=1 droidvm-timebase-hz=62500000 x1e-panic-wait=25 k27-deny-exec=/usr/libexec/mobileactivationd,/usr/libexec/ospredictiond"
+enabled = true
+
+# Fallback: firmware framebuffer only (ramfb), no virtio-gpu.
+[[entry]]
+id = "macos-vm-safe"
+title = "macOS 27 VM (safe: ramfb only)"
+type = "xnu"
+path = "Payloads/kc-x1e.macho"
+args = "-v vc-text=1 cpus=8 rootauth=0 amfi_get_out_of_my_way=1 lp-sip0=2050 droidvm-display-hz=60 droidvm-timebase-hz=62500000 x1e-panic-wait=25 k27-deny-exec=/usr/libexec/mobileactivationd,/usr/libexec/ospredictiond"
+enabled = true
+
+[[entry]]
+id = "exit"
+title = "Exit to firmware boot manager"
+type = "action"
+action = "exit"
+enabled = true
+
+[[entry]]
+id = "reset"
+title = "Restart"
+type = "action"
+action = "reset"
+enabled = true

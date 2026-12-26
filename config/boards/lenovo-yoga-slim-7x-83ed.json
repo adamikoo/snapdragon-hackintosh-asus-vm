@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "id": "lenovo-yoga-slim-7x-83ed",
+  "title": "Lenovo Yoga Slim 7x Gen 9 (83ED)",
+  "kind": "native",
+  "root_compatible": [
+    "lenovo,yoga-slim7x",
+    "{identity}",
+    "qcom,x1e80100"
+  ],
+  "hid_products": {
+    "keyboard": "Yoga Slim 7x Keyboard",
+    "touchpad": "Yoga Slim 7x Touchpad",
+    "touchscreen": "Yoga Slim 7x Touchscreen"
+  },
+  "i2c_hid": {
+    "keyboard": {
+      "geni_phys": "0x00B80000",
+      "gpio_phys": "0x0F143000",
+      "hid_address": 58,
+      "hid_descriptor_reg": 1,
+      "vendor_product": [
+        1165,
+        35207
+      ],
+      "bus_hz": 400000,
+      "poll_us": 8000,
+      "irq_policy": 1,
+      "attention": [
+        4,
+        1
+      ],
+      "source": "upstream ADT generator, verified on Yoga Slim 7x 83ED"
+    },
+    "touchpad": {
+      "geni_phys": "0x00B80000",
+      "gpio_phys": "0x0F103000",
+      "hid_address": 44,
+      "hid_descriptor_reg": 32,
+      "vendor_product": null,
+      "bus_hz": 400000,
+      "poll_us": 8000,
+      "irq_policy": 1,
+      "attention": [
+        4,
+        1
+      ],
+      "source": "upstream ADT generator, verified on Yoga Slim 7x 83ED"
+    },
+    "touchscreen": {
+      "geni_phys": "0x00A80000",
+      "gpio_phys": "0x0F133000",
+      "hid_address": 20,
+      "hid_descriptor_reg": 1,
+      "vendor_product": null,
+      "bus_hz": 400000,
+      "poll_us": 8000,
+      "irq_policy": 1,
+      "attention": [
+        4,
+        1
+      ],
+      "source": "upstream ADT generator, verified on Yoga Slim 7x 83ED"
+    }
+  },
+  "bluetooth": {
+    "compatible": "qcom,wcn7850-bt",
+    "transport_encoding": 1,
+    "transport_speed": 3200000
+  },
+  "firmware": {
+    "board_subdir": "LENOVO/83ED",
+    "macos_root": "/private/var/firmware/qcom/x1e80100/LENOVO/83ED",
+    "gpu_zap_linux": "/lib/firmware/qcom/x1e80100/LENOVO/83ED/qcdxkmsuc8380.mbn"
+  },
+  "display": {
+    "panel": "Samsung ATNA45DC02-0",
+    "width": 2944,
+    "height": 1840,
+    "hz": [
+      60,
+      90
+    ],
+    "variant": "lenovo-atna45dc02"
+  },
+  "kext_defines": {
+    "X1E_FW_BOARD_REL": "LENOVO/83ED",
+    "X1E_PANEL_VARIANT": "lenovo-atna45dc02",
+    "X1E_PANEL_WIDTH": "2944",
+    "X1E_PANEL_HEIGHT": "1840",
+    "X1E_ASUS_PANEL": "0"
+  },
+  "provenance": "Values copied verbatim from the upstream build_x1e_adt.py defaults; Lenovo output must stay byte-identical."
+}

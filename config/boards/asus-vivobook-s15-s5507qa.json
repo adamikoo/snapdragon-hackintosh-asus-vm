@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "id": "asus-vivobook-s15-s5507qa",
+  "title": "ASUS Vivobook S 15 (S5507QA/S5507QAD)",
+  "kind": "native",
+  "root_compatible": [
+    "asus,vivobook-s15",
+    "{identity}",
+    "qcom,x1e80100"
+  ],
+  "hid_products": {
+    "keyboard": "ASUS Vivobook S 15 Keyboard",
+    "touchpad": "ASUS Vivobook S 15 Touchpad",
+    "touchscreen": null
+  },
+  "i2c_hid": {
+    "keyboard": {
+      "geni_phys": "0x00B94000",
+      "gpio_phys": "0x0F143000",
+      "hid_address": 58,
+      "hid_descriptor_reg": 1,
+      "vendor_product": [
+        2821,
+        17731
+      ],
+      "bus_hz": 400000,
+      "poll_us": 8000,
+      "irq_policy": 1,
+      "attention": [
+        4,
+        1
+      ],
+      "source": "inferred: Linux mainline x1-asus-vivobook-s15.dtsi (&i2c5 = 0xb94000, keyboard@3a, hid-descr-addr 0x1, TLMM GPIO 67) + HID ID 0B05:4543 from omarchy issue #17473. Not seen on macOS."
+    },
+    "touchpad": {
+      "geni_phys": "0x00B80000",
+      "gpio_phys": "0x0F103000",
+      "hid_address": 21,
+      "hid_descriptor_reg": 1,
+      "vendor_product": null,
+      "bus_hz": 400000,
+      "poll_us": 8000,
+      "irq_policy": 1,
+      "attention": [
+        4,
+        1
+      ],
+      "source": "inferred: Linux mainline x1-asus-vivobook-s15.dtsi (&i2c0 = 0xb80000, touchpad@15, hid-descr-addr 0x1, TLMM GPIO 3). Not seen on macOS."
+    },
+    "touchscreen": null
+  },
+  "bluetooth": {
+    "compatible": "qcom,wcn7850-bt",
+    "transport_encoding": 1,
+    "transport_speed": 3200000
+  },
+  "firmware": {
+    "board_subdir": "ASUSTeK/vivobook-s15",
+    "macos_root": "/private/var/firmware/qcom/x1e80100/ASUSTeK/vivobook-s15",
+    "gpu_zap_linux": "/lib/firmware/qcom/x1e80100/ASUSTeK/vivobook-s15/qcdxkmsuc8380.mbn"
+  },
+  "display": {
+    "panel": "Samsung ATNA56AC03-0",
+    "width": 2880,
+    "height": 1620,
+    "hz": [
+      60,
+      120
+    ],
+    "variant": "asus-atna56ac03"
+  },
+  "kext_defines": {
+    "X1E_FW_BOARD_REL": "ASUSTeK/vivobook-s15",
+    "X1E_PANEL_VARIANT": "asus-atna56ac03",
+    "X1E_PANEL_WIDTH": "2880",
+    "X1E_PANEL_HEIGHT": "1620",
+    "X1E_ASUS_PANEL": "1"
+  },
+  "ec": {
+    "kind": "asus-vivobook-s15",
+    "i2c_phys": "0x00B94000",
+    "address": 118,
+    "protocol": "hid-asus-ec feature reports 0x5A; fan temperature feed at 0x20; standby enter/exit 0x23. See BurninChrome/vivobook-s15-fedora and omarchy issue #17473."
+  },
+  "hardware_notes": {
+    "cpu": "Snapdragon X Elite X1E-78-100, 12 cores 4+4+4 (assumed same Oryon cluster layout as the Lenovo 83ED; unverified on ASUS firmware)",
+    "ram": "16 GB LPDDR5X (16 GiB model). High DRAM assumed 14 GiB at 0x880000000, same as the upstream x1p-64-100-16g profile; unverified on ASUS firmware",
+    "nvme": "Micron 2400 (1344:5413) on PCIe4 x4 (pcie6a); the upstream driver names the disk WD SN740 but matches by namespace, not by model",
+    "wifi_bt": "WCN7850 (FastConnect 7800), PCI 17cb:1107 on pcie4, BT on UART14, same silicon family as the Lenovo 83ED",
+    "audio": "2x WSA8845 on swr0 + WCD9385 on swr1/swr2 + VA DMIC bias3; the Lenovo profile assumes different speaker/SoundWire wiring, so the AudioReach engine needs a board-specific port map",
+    "panel": "Samsung ATNA56AC03-0, 2880x1620 60/120 Hz OLED on mdss_dp3; no touchscreen",
+    "usb": "2x USB4 (usb_1_ss0, usb_1_ss1), 2x USB-A (usb_mp), HDMI via Parade PS185 bridge on usb_1_ss2; Lenovo has 3 USB4 ports and no HDMI bridge",
+    "sleep": "Linux reports deep sleep resets this model; use s2idle semantics. Untested on macOS",
+    "provenance": "Sources: Linux v7.3.6 x1e80100-asus-vivobook-s15.dts + x1-asus-vivobook-s15.dtsi; omarchy issue #17473; ASUS S5507QA spec sheet; notebookcheck review (panel ATNA56AC03-0)."
+  }
+}

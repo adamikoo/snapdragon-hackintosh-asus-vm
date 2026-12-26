@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "generated_by": "tools/vm/gen-vm-config.py",
+  "profile": "vm-aarch64-virt-8g",
+  "board": "vm-aarch64-virt",
+  "guest": {
+    "boot_menu": "config/unixnu.vm.toml",
+    "boot_entries": 2,
+    "max_bootargs_bytes": 238,
+    "tmux_note": "boot menu entries are software-rendered only",
+    "graphics": "virtio-gpu + ramfb (software rendering; no Adreno/Metal passthrough)",
+    "required_kernel": "k27 Kernel Collection with AppleVirtualPlatform + virtio drivers (see docs)"
+  },
+  "host": {
+    "os": "windows",
+    "ram_gib": 16,
+    "reserve_gib": 5,
+    "vm_dir": "build/vm"
+  },
+  "qemu": {
+    "machine": "virt",
+    "machine_options": "gic-version=3",
+    "cpu": "max",
+    "accel_preference": [
+      "whpx",
+      "tcg"
+    ],
+    "smp": 8,
+    "memory_mib": 8192,
+    "firmware_candidates": [
+      "C:/Program Files/qemu/share/edk2-aarch64-code.fd",
+      "C:/Program Files/qemu/share/QEMU_EFI.fd",
+      "/usr/share/AAVMF/AAVMF_CODE.fd",
+      "/usr/share/qemu/edk2-aarch64-code.fd"
+    ],
+    "display": "sdl",
+    "disk": {
+      "path": "disk/macos-vm.img",
+      "format": "raw",
+      "size_gib": 64,
+      "interface": "virtio-blk-pci",
+      "bootindex": 1
+    },
+    "network": {
+      "model": "virtio-net-pci",
+      "backend": "user",
+      "hostfwd_ssh": "tcp::2222-:22"
+    },
+    "input": [
+      "virtio-tablet-pci",
+      "virtio-keyboard-pci",
+      "qemu-xhci",
+      "usb-kbd",
+      "usb-tablet"
+    ],
+    "extra_devices": [
+      "virtio-rng-pci"
+    ],
+    "serial": "serial.log",
+    "name": "Snapdragon-Hackintosh-ASUS-VM",
+    "rtc": "base=utc"
+  },
+  "artifacts": {
+    "esp_dir": "esp",
+    "adt": "Payloads/kc-x1e.macho.adt",
+    "serial_log": "serial.log",
+    "pid_file": "vm.pid"
+  }
+}

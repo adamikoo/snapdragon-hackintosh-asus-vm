@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "id": "vm-aarch64-virt",
+  "title": "QEMU aarch64 virt machine (Windows 11 ARM64 host)",
+  "kind": "vm",
+  "root_compatible": [
+    "vm,aarch64-virt",
+    "{identity}"
+  ],
+  "gic": {
+    "dist_base": "0x08000000",
+    "dist_size": "0x00010000",
+    "redist_base": "0x080a0000",
+    "redist_size": "0x000a0000",
+    "stride": "0x00020000"
+  },
+  "psci": {
+    "method": "hvc"
+  },
+  "cpu_compatible": "arm,armv8",
+  "devices": [],
+  "firmware": {
+    "board_subdir": null,
+    "macos_root": null,
+    "gpu_zap_linux": null
+  },
+  "display": {
+    "panel": "QEMU virtio-gpu / ramfb",
+    "width": 1920,
+    "height": 1080,
+    "hz": [
+      60
+    ],
+    "variant": "virtio-gpu"
+  },
+  "kext_defines": {
+    "X1E_VM_MODE": "1"
+  },
+  "provenance": "Standard QEMU aarch64 'virt' memory map (GICv3 at 0x08000000, redistributor 0x080a0000, PSCI conduit hvc) and RAM at 0x40000000. No Snapdragon MMIO device is described. Guest boot with this ADT is unverified (see docs/en/asus-s5507qa-vm.md).",
+  "timebase_hz": 62500000,
+  "dram_type": "RAM",
+  "dram_vendor": "QEMU"
+}
