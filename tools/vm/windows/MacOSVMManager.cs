@@ -447,7 +447,7 @@ namespace MacOSVMManager
             var args = new List<string>
             {
                 "-accel", cfg.Accelerator,
-                "-M", "virt,gic-version=3",
+                "-M", "virt,gic-version=3,highmem-ecam=off",
                 "-cpu", "max",
                 "-smp", cfg.CpuCores.ToString(),
                 "-m", cfg.RamMB.ToString(),
@@ -459,6 +459,11 @@ namespace MacOSVMManager
                 "-device", "virtio-blk-pci,drive=esp0",
                 "-drive", string.Format("file=\"{0}\",format=raw,if=none,id=os0{1}", cfg.RootDiskPath, cfg.RootReadOnly ? ",readonly=on" : ""),
                 "-device", "virtio-blk-device,drive=os0",
+                "-netdev", "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22",
+                "-device", "virtio-net-device,netdev=net0",
+                "-device", "virtio-keyboard-pci",
+                "-device", "virtio-tablet-pci",
+                "-rtc", "base=localtime",
                 "-display", displayUi,
                 "-name", "\"" + cfg.VmName.Replace("\"", "") + "\""
             };

@@ -59,11 +59,13 @@ Windows 11 ARM64** (no dual boot, no host UEFI change, disk as one file).
 menus, build/diagnostic/rollback scripts and VM tooling are implemented and statically tested
 (`18/18`). The Lenovo default output is byte-identical to upstream. **Nothing has been booted on a
 physical ASUS laptop**, while the **Windows 11 ARM64 QEMU WHPX VM** has been verified booting
-**macOS 27.3 (`26C60`)** to a real graphical Apple logo + loading progress bar on `ramfb` using
-CPU-rendered Metal (`XnuCpuMetal.bundle` / `metal2vulkan` + Mesa `lavapipe` LLVM 22.1.8) with zero
-kernel panics, launched via the standalone VirtualBox-style desktop manager
-[`tools/vm/windows/MacOSVMManager.cs`](tools/vm/windows/MacOSVMManager.cs). Read the guide before
-you build:
+**macOS 27.3 (`26C60`)** all the way to the **live Finder desktop** (menu bar, Spotlight, Control
+Center, Clock, and `Macintosh HD`) on `ramfb` using CPU-rendered Metal (`XnuCpuMetal.bundle` /
+`metal2vulkan` + Mesa `lavapipe` LLVM 22.1.8) with **working `en0` Ethernet** (`DroidVMEthernet`
+over QEMU SLIRP NAT) and **working keyboard + tablet pointer** (`DroidVMInput` via
+`highmem-ecam=off` 32-bit ECAM at `0x3f000000`), launched via the standalone VirtualBox-style
+desktop manager [`tools/vm/windows/MacOSVMManager.cs`](tools/vm/windows/MacOSVMManager.cs). Read
+the guide before you build:
 
 - [ASUS S5507QA port and Windows 11 ARM64 VM](docs/en/asus-s5507qa-vm.md) (compatibility matrix, install, 16 GB tuning, VM launch, remaining hardware tests, rollback, troubleshooting, engineering log)
 - 简体中文: [docs/zh-CN/asus-s5507qa-vm.md](docs/zh-CN/asus-s5507qa-vm.md) · 繁體中文: [docs/zh-TW/asus-s5507qa-vm.md](docs/zh-TW/asus-s5507qa-vm.md)

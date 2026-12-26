@@ -12,15 +12,19 @@ boot chain, kernel patches and drivers still apply.
 > menus, build, diagnostics, rollback and VM tooling. The Lenovo default output is
 > byte-identical (unit test). **Nothing in this port has been booted on a physical ASUS
 > laptop.** On **Windows 11 Home ARM64 (Build 26300, ASUS Vivobook S 15 S5507QA)**, the
-> portable **QEMU 11.2.0 WHPX VM** has been verified booting **macOS 27.3 (`26C60`)** to a
-> live graphical Apple logo + loading progress bar on `ramfb` with zero kernel panics
-> (`DroidVMDisplay: 22 swaps submitted, 15 shown, 0 dropped, 0 ticks stalled`), using
-> pure-CPU Metal (`XnuCpuMetal.bundle` via `metal2vulkan` + Mesa `lavapipe` LLVM 22.1.8)
-> from [`AFK-surf/xnulinux`](https://github.com/AFK-surf/xnulinux) and a `macOS-DroidVM`
-> virtio/display Kernel Collection (`out/k27/kc-k27.bin`). A standalone VirtualBox-style
-> WinForms launcher (`tools/vm/windows/MacOSVMManager.cs`) compiles to `MacOSVMManager.exe`
-> with configurable RAM, vCPUs, accelerator, display, disks, 15 GB sparse data disk
-> support, and NVRAM reset without requiring administrator rights.
+> portable **QEMU 11.2.0 WHPX VM** has been verified booting **macOS 27.3 (`26C60`)** all
+> the way to the **live Finder desktop** (Apple menu bar, Spotlight, Control Center, Clock,
+> `Macintosh HD`) on `ramfb` with zero kernel panics, using pure-CPU Metal
+> (`XnuCpuMetal.bundle` via `metal2vulkan` + Mesa `lavapipe` LLVM 22.1.8) from
+> [`AFK-surf/xnulinux`](https://github.com/AFK-surf/xnulinux), **working `en0` Ethernet**
+> (`DroidVMEthernet` over QEMU SLIRP NAT), and **working keyboard + tablet pointer**
+> (`DroidVMInput` via `highmem-ecam=off` 32-bit ECAM at `0x3f000000`). The standalone
+> VirtualBox-style WinForms launcher (`tools/vm/windows/MacOSVMManager.cs` →
+> `MacOSVMManager.exe`) is linked from both Desktop and Start Menu `macOS VM.lnk` shortcuts.
+> **Honest limits:** cold boot takes ~8–15+ min on pure-CPU `llvmpipe` + `ramfb` + WHPX
+> (`477s` to ~48% bar after optimizations; WHPX disables `savevm`/live migration because
+> GIC state save/restore is unsupported), and the portable QEMU 11.2.0 build has no
+> `virtio-snd` or audio backends.
 
 Last updated: 2026-12-26.
 
@@ -252,13 +256,15 @@ on ASUS · ⏳ inferred / requires capture on the laptop · ❌ not available in
 | edk2 UEFI firmware boot | ✅ | Standard QEMU pflash `edk2-aarch64-code.fd` + clean `edk2-aarch64-vars-dual.fd` |
 | UniXNU/DarwinBoot in VM | ✅ | Verified booting `kc-x1e.macho` + `kc-x1e.macho.adt` + `kc-x1e.macho.trustcache` |
 | macOS guest kernel (virtio k27 KC) | ✅ | Out-of-tree `macOS-DroidVM` KC (`out/k27/kc-k27.bin`, `0 problem slots`, AMFI 27.3 `STACK_CHECK_273`, `MAP_JIT` enabled) |
-| Display (CPU Metal GUI) | ✅ | `ramfb` + `DroidVMDisplay` (macOS 27.3 `0x23a0` offsets) + `XnuCpuMetal.bundle` (`llvmpipe` LLVM 22.1.8); Apple logo + loading progress bar verified with `0` panics (`22 swaps submitted, 15 shown, 0 dropped`) |
-| Post-progress-bar desktop / apps | ⏳ | Not yet verified interactively; `System/Library/User Template` lacked `Non_localized`/`English.lproj` on 27.3 `vol=0` (`identityservicesd` logged missing `/Users/macos/Library/IdentityServices`, `AppSSODaemon` crashed — harmless for GUI boot) |
+| Display (CPU Metal GUI) | ✅ | `ramfb` + `DroidVMDisplay` (macOS 27.3 `0x23a0` offsets, `sRGB` gamut) + `XnuCpuMetal.bundle` (`llvmpipe` LLVM 22.1.8); **live Finder desktop** verified (`screen-macos-desktop.png`, `screen-macos-desktop-io.png`) with menu bar, Spotlight, Control Center, Clock, `Macintosh HD`, `0` panics |
+| Keyboard & Pointer | ✅ | `DroidVMInput` via `highmem-ecam=off` 32-bit ECAM (`0x3f000000`) → `virtio-keyboard-pci` (`0x1/0x6`) + `virtio-tablet-pci` (`0x1/0x2`); `WindowServer` connected (`1 user client(s)`), QMP move+click delivered `tablet report 1..5` and triggered `128x128` BGRA cursor swap |
+| Network (`en0` Ethernet over host Wi-Fi/NAT) | ✅ | `DroidVMEthernet` at `/arm-io/net` (`0x0a003c00`, `256` descriptors/queue, `MAC 52:54:00:12:34:56`) via QEMU SLIRP NAT (`hostfwd=tcp:127.0.0.1:2222-:22`); `en0` attached cleanly |
+| Cold boot time & saved state | ⏳ | Pure-CPU `llvmpipe` + `ramfb` + WHPX cold boot takes ~8–15+ min (`477s` to ~48% bar after disabling `fskitd`/`AppSSODaemon`/`coresymbolicationd`, `sRGB`, stripping `serial=3`/`debug=0x144`); QEMU 11.2.0 WHPX disables live migration/`savevm` (`GIC state save/restore not supported on WHPX`) |
 | Native Adreno GPU / Metal acceleration | ❌ | Not possible in this VM design |
 | Virtualized GPU acceleration | ❌ | Not supported by XNU virtio path or QEMU/host driver |
 | Storage | ✅ | `virtio-blk` (`boot-esp.img` PCI, `os-full.raw` MMIO, optional `macos-15g.img` secondary data disk) |
-| Network | 🔧 | `DroidVMEthernet` built against Apple `__PRIVATE_SPI__` headers (`0 problem slots`, `configd` PAC panic fixed) |
-| Audio / Bluetooth / Wi-Fi radio / camera / NPU | ❌ | No emulated devices in this configuration (`bluetoothd`, `audiomxd`, `coreaudiod` disabled via `disabled.plist`) |
+| Audio (`virtio-snd`) | ❌ | Portable QEMU 11.2.0 build has no `virtio-snd` or audio backends (`-audiodev help` is empty) |
+| Bluetooth / raw Wi-Fi radio / camera / NPU | ❌ | No emulated devices in this configuration (`en0` uses virtual Ethernet bridged over host Wi-Fi) |
 
 ## 5. ASUS port implementation
 
