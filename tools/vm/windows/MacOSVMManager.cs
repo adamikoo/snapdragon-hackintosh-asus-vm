@@ -198,6 +198,16 @@ namespace MacOSVMManager
             _cmbDisplay.SelectedIndex = 0;
             AddControlRow(grid, 4, "Graphics Controller:", _cmbDisplay);
 
+            var ramHint = new Label
+            {
+                Text = "Tip: 6144–8192 MB RAM speeds up macOS if other Windows apps are closed.",
+                ForeColor = Color.FromArgb(165, 175, 195),
+                AutoSize = true,
+                Padding = new Padding(0, 8, 0, 0)
+            };
+            grid.Controls.Add(ramHint, 0, 5);
+            grid.SetColumnSpan(ramHint, 3);
+
             page.Controls.Add(grid);
             return page;
         }
@@ -455,9 +465,9 @@ namespace MacOSVMManager
                 "-drive", string.Format("if=pflash,format=raw,readonly=on,file=\"{0}\"", cfg.FirmwareCodePath),
                 "-drive", string.Format("if=pflash,format=raw,file=\"{0}\"", cfg.FirmwareVarsPath),
                 "-device", displayDev,
-                "-drive", string.Format("file=\"{0}\",format=raw,if=none,id=esp0", cfg.BootDiskPath),
+                "-drive", string.Format("file=\"{0}\",format=raw,if=none,id=esp0,cache=writeback,aio=threads", cfg.BootDiskPath),
                 "-device", "virtio-blk-pci,drive=esp0",
-                "-drive", string.Format("file=\"{0}\",format=raw,if=none,id=os0{1}", cfg.RootDiskPath, cfg.RootReadOnly ? ",readonly=on" : ""),
+                "-drive", string.Format("file=\"{0}\",format=raw,if=none,id=os0,cache=writeback,aio=threads{1}", cfg.RootDiskPath, cfg.RootReadOnly ? ",readonly=on" : ""),
                 "-device", "virtio-blk-device,drive=os0",
                 "-netdev", "user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22",
                 "-device", "virtio-net-device,netdev=net0",
@@ -471,7 +481,7 @@ namespace MacOSVMManager
                 && !string.Equals(Path.GetFullPath(cfg.DataDiskPath), Path.GetFullPath(cfg.RootDiskPath), StringComparison.OrdinalIgnoreCase))
             {
                 args.Add("-drive");
-                args.Add(string.Format("file=\"{0}\",format=raw,if=none,id=data0", cfg.DataDiskPath));
+                args.Add(string.Format("file=\"{0}\",format=raw,if=none,id=data0,cache=writeback,aio=threads", cfg.DataDiskPath));
                 args.Add("-device");
                 args.Add("virtio-blk-device,drive=data0");
             }
