@@ -12,19 +12,29 @@ boot chain, kernel patches and drivers still apply.
 > menus, build, diagnostics, rollback and VM tooling. The Lenovo default output is
 > byte-identical (unit test). **Nothing in this port has been booted on a physical ASUS
 > laptop.** On **Windows 11 Home ARM64 (Build 26300, ASUS Vivobook S 15 S5507QA)**, the
-> portable **QEMU 11.2.0 WHPX VM** has been verified booting **macOS 27.3 (`26C60`)** all
-> the way to the **live Finder desktop** (Apple menu bar, Spotlight, Control Center, Clock,
-> `Macintosh HD`) on `ramfb` with zero kernel panics, using pure-CPU Metal
-> (`XnuCpuMetal.bundle` via `metal2vulkan` + Mesa `lavapipe` LLVM 22.1.8) from
-> [`AFK-surf/xnulinux`](https://github.com/AFK-surf/xnulinux), **working `en0` Ethernet**
-> (`DroidVMEthernet` over QEMU SLIRP NAT), and **working keyboard + tablet pointer**
-> (`DroidVMInput` via `highmem-ecam=off` 32-bit ECAM at `0x3f000000`). The standalone
-> VirtualBox-style WinForms launcher (`tools/vm/windows/MacOSVMManager.cs` →
-> `MacOSVMManager.exe`) is linked from both Desktop and Start Menu `macOS VM.lnk` shortcuts.
-> **Honest limits:** cold boot takes ~8–15+ min on pure-CPU `llvmpipe` + `ramfb` + WHPX
-> (`477s` to ~48% bar after optimizations; WHPX disables `savevm`/live migration because
-> GIC state save/restore is unsupported), and the portable QEMU 11.2.0 build has no
-> `virtio-snd` or audio backends.
+> portable **QEMU 11.2.0 WHPX VM** boots **macOS 27.3 (`26C60`)** with:
+> - **Adreno X1-85 hardware vGPU** (`tools/vm/vgpu/xm2v-server-win.c` + `xnu_m2v.dll`,
+>   defaulting to `dzn` Vulkan-on-D3D12 over Adreno X1-85 via Windows AppModel discovery —
+>   `0` CB errors, `0` crashes, `480000/480000` non-zero `RGBA16Float` frames, up to 16 FPS
+>   in `WindowServer`; raw Qualcomm `qcvkarm64xum.dll` v31.0.178.0 crashed with
+>   `0xc0000005` and zeroed frames, so `qcvk` remains opt-in only).
+> - **6-core SMP on WHPX** (`cpus=6 sheng-smp=1 armcpu-skip-aff-probe=1
+>   ml-timeout-ticket-lock-scale=64 ml-timeout-lock-scale=32`, bypassing the WHPX `-2`
+>   `PSCI_AFFINITY_INFO` return and preventing the 125 ms `_pset_array_actual` ticket-lock
+>   timeout panic; ~4.5–5.0x CPU scaling, `launchd` at 70 s with `serial=3`).
+> - **VirtIO-SND audio** (`DroidVMAudio` + `coreaudiod`, `dsound` backend, `0` errors),
+>   **`en0` Ethernet** (`DroidVMEthernet` over QEMU SLIRP NAT), **keyboard + tablet**
+>   (`DroidVMInput`), and **4 GiB guest RAM reclaim** (`977,654` free pages).
+> - **Hardened VirtualBox-style desktop launcher** (`tools/vm/windows/MacOSVMManager.cs`
+>   → `MacOSVMManager.exe`): `SO_EXCLUSIVEADDRUSE` on port `7001`, live `[qemu]`/`[xm2v]`
+>   log streaming, running-QEMU conflict guard, selectable vGPU backend (`auto`/`dzn`/`qcvk`),
+>   safe defaults (`4096` MB RAM / `6` vCPUs), and **instant Pause (`2.4 ms`) / Resume
+>   (`0.5 ms`)** in the system tray via QMP `stop`/`cont`.
+> **Honest limits:** WHPX ARM64 lacks GICv3 `GlobalInterruptState` (`0xC035000E`), so
+> `savevm`/disk snapshots remain unavailable (use tray Pause/Resume instead); cold boot
+> reaches `launchd` in ~70 s (with `serial=3`) and GUI session startup takes ~3–4+ min
+> under WHPX (still above the ~1 min target without native KVM/HVF or guest-side daemon
+> trimming). Default guest login is `macos` / `macos`.
 
 Last updated: 2026-12-26.
 

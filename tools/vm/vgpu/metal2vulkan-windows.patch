@@ -1,0 +1,165 @@
+﻿diff --git a/crates/metal2vulkan-runtime/src/buffer.rs b/crates/metal2vulkan-runtime/src/buffer.rs
+index 4292631..8686aa4 100644
+--- a/crates/metal2vulkan-runtime/src/buffer.rs
++++ b/crates/metal2vulkan-runtime/src/buffer.rs
+@@ -2122,6 +2122,15 @@ impl Drop for Imported {
+             Some(AfterImport { after, delayed, .. }) => (Some(after), delayed),
+             None => (None, None),
+         };
++        // If the VkDevice was parked (e.g. watchdog/device-lost), vkFreeMemory will be skipped
++        // because the driver may still be reading these imported host pages; never run caller
++        // deallocators or drop keep-alives that could unmap the pages out from under the driver.
++        if crate::release::parked(self.device.shared().vk().handle()) {
++            if let Some(after) = after {
++                std::mem::forget(after);
++            }
++            return;
++        }
+         // SAFETY: no pending command buffer uses them: an import's own go as the import goes
+         // (`HostImport::drop`), a releasable import's as the last command buffer whose blit read
+         // them completed, and no other read reached them (`host_residency.rs`).
+@@ -2230,6 +2239,12 @@ impl Drop for HostPages {
+         };
+         drop(busy);
+         let import = &self.import;
++        // If the VkDevice is parked, its driver may still be reading these host pages; keep them
++        // mapped instead of invoking the caller's deallocator (which would munmap under the driver).
++        if crate::release::parked(import.device.shared().vk().handle()) {
++            release.keep();
++            return;
++        }
+         match release.keep_alive() {
+             // The caller's keep-alive keeps the pages mapped until the import is freed: the
+             // deallocator runs now, at Metal's moment. Where another buffer lies in the import,
+@@ -4512,6 +4527,11 @@ impl Buffer {
+         own && !self.s().handed_out.load(Ordering::Acquire) && self.exported().is_none()
+     }
+ 
++    #[cfg(not(unix))]
++    pub(super) fn exported(&self) -> Option<()> {
++        None
++    }
++
+     /// [`Buffer::at`] for `reason`, which a no-copy buffer's import counts its read apart for
+     /// (`HostImport::note_read_apart`).
+     pub(super) fn at_for(&self, offset: u64, reason: ReadApart) -> (vk::Buffer, u64) {
+diff --git a/crates/metal2vulkan-runtime/src/buffer_descriptor.rs b/crates/metal2vulkan-runtime/src/buffer_descriptor.rs
+index 65d3cfc..56555db 100644
+--- a/crates/metal2vulkan-runtime/src/buffer_descriptor.rs
++++ b/crates/metal2vulkan-runtime/src/buffer_descriptor.rs
+@@ -2083,7 +2083,7 @@ impl Device {
+         _window: &ImportWindow,
+         source: Source,
+         _class: MemoryClass,
+-        _keep: bool,
++        _keep: (bool, bool),
+     ) -> Result<(HostBuffer, Placement, Option<std::convert::Infallible>), Error> {
+         match source {}
+     }
+diff --git a/crates/metal2vulkan-runtime/src/host_ram.rs b/crates/metal2vulkan-runtime/src/host_ram.rs
+index cccf92a..b51219c 100644
+--- a/crates/metal2vulkan-runtime/src/host_ram.rs
++++ b/crates/metal2vulkan-runtime/src/host_ram.rs
+@@ -2557,9 +2557,13 @@ impl Device {
+         if !listed {
+             let shared = ram.dma_buf.is_none()
+                 && (ram.ranges.iter()).any(|range| shared_memory(range.start..range.end));
++            #[cfg(unix)]
++            let shared_refused = shared
++                && matches!(self.imports_shared_host_pointers_now(), Ok(false));
++            #[cfg(not(unix))]
++            let shared_refused = { let _ = shared; false };
+             return Plan {
+-                shared_refused: shared
+-                    && matches!(self.imports_shared_host_pointers_now(), Ok(false)),
++                shared_refused,
+                 ..Plan::AHEAD
+             };
+         }
+diff --git a/crates/metal2vulkan-runtime/src/in_place_check.rs b/crates/metal2vulkan-runtime/src/in_place_check.rs
+index ec7e810..f40a3c3 100644
+--- a/crates/metal2vulkan-runtime/src/in_place_check.rs
++++ b/crates/metal2vulkan-runtime/src/in_place_check.rs
+@@ -1473,6 +1473,16 @@ impl ClassPages {
+ /// allocation, to which no image is bound. A dma-buf's dedicated allocation is taken: its
+ /// textures' images are bound to a dedicated import of its own dma-buf, as the product's are
+ /// wherever no image binds in the memory (`texture.rs`'s `exported_dma_buf_alias`).
++#[cfg(not(unix))]
++fn exported_pages(
++    _device: &Device,
++    _export: MemoryExport,
++    _length: u64,
++) -> Result<ClassPages, Unmade> {
++    Err(Unmade::lasting("exportable memory is unix-only"))
++}
++
++#[cfg(unix)]
+ fn exported_pages(
+     device: &Device,
+     export: MemoryExport,
+diff --git a/crates/metal2vulkan-runtime/src/lib.rs b/crates/metal2vulkan-runtime/src/lib.rs
+index 645c0cd..6ae1394 100644
+--- a/crates/metal2vulkan-runtime/src/lib.rs
++++ b/crates/metal2vulkan-runtime/src/lib.rs
+@@ -83,9 +83,12 @@ mod derived;
+ mod descriptor_arena;
+ mod detach;
+ mod device;
+-#[cfg(unix)]
+ mod dirty_pages;
+ mod dispatch_execute;
++#[cfg(unix)]
++mod dma_buf;
++#[cfg(not(unix))]
++#[path = "dma_buf_win.rs"]
+ mod dma_buf;
+ mod draw_source;
+ mod driver_defects;
+@@ -144,6 +147,13 @@ mod host_memory;
+ mod host_ram;
+ #[cfg(unix)]
+ mod host_residency;
++#[cfg(not(unix))]
++mod host_residency {
++    use std::time::Duration;
++    pub(super) const IDLE: Duration = Duration::from_secs(2);
++    pub(super) const IDLE_MOST: Duration = Duration::from_secs(64);
++    pub(super) const TICK: Duration = Duration::from_millis(500);
++}
+ #[cfg(unix)]
+ mod host_shared_pointers;
+ mod idle_sweep;
+diff --git a/crates/metal2vulkan-runtime/src/rebind.rs b/crates/metal2vulkan-runtime/src/rebind.rs
+index 731850f..256ba8a 100644
+--- a/crates/metal2vulkan-runtime/src/rebind.rs
++++ b/crates/metal2vulkan-runtime/src/rebind.rs
+@@ -798,6 +798,8 @@ impl ImportHold {
+             ImportHold::Held(held) => *self = ImportHold::Waiting(Arc::downgrade(held)),
+             #[cfg(unix)]
+             ImportHold::Waiting(_) => {}
++            #[cfg(not(unix))]
++            _ => {}
+         }
+     }
+ 
+@@ -810,6 +812,8 @@ impl ImportHold {
+             ImportHold::Waiting(held) => held
+                 .upgrade()
+                 .map(|held| Box::new(Retained::new(held)) as Box<dyn Any + Send + Sync>),
++            #[cfg(not(unix))]
++            _ => None,
+         }
+     }
+ }
+diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
+index 899b85a..e9a6917 100644
+--- a/crates/metal2vulkan-runtime/src/texture.rs
++++ b/crates/metal2vulkan-runtime/src/texture.rs
+@@ -188,7 +188,6 @@ mod lazy_shadow;
+ pub(super) mod linear_alignment;
+ mod red_held_alpha;
+ pub(super) mod requirements;
+-#[cfg(unix)]
+ mod rotation;
+ mod route;
+ mod shared;

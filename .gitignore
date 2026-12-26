@@ -9,6 +9,9 @@ out/
 *.bin
 *.efi
 *.exe
+*.dll
+*.pdb
+*.a
 *.fd
 *.adt
 *.bundle/
