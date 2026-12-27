@@ -1,0 +1,1014 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>macOS 27 Studio</title>
+<style>
+:root {
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --surface-alt: #F8FAFC;
+  --line: #E6EBF2;
+  --line-soft: #F1F5F9;
+  --text: #111827;
+  --text-2: #475569;
+  --muted: #64748B;
+  --blue: #1D63ED;
+  --blue-hover: #174EC2;
+  --blue-soft: #EEF4FF;
+  --crimson: #E11D48;
+  --crimson-soft: #FFE4E6;
+  --emerald: #16A34A;
+  --emerald-soft: #DCFCE7;
+  --amber: #F59E0B;
+  --amber-soft: #FEF3C7;
+  --shadow: 0 2px 10px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-lg: 0 14px 40px rgba(15, 23, 42, 0.09);
+  --radius: 14px;
+}
+[data-theme="dark"] {
+  --bg: #0B1120;
+  --surface: #131C31;
+  --surface-alt: #0F172A;
+  --line: #1E293B;
+  --line-soft: #1B253A;
+  --text: #F1F5F9;
+  --text-2: #CBD5E1;
+  --muted: #94A3B8;
+  --blue: #3B82F6;
+  --blue-hover: #2563EB;
+  --blue-soft: #172554;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; height: 100%;
+  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg); color: var(--text); font-size: 13.5px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select, textarea { font-family: inherit; }
+
+/* Top Navbar */
+.topbar {
+  position: sticky; top: 0; z-index: 50; height: 58px;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; padding: 0 24px; gap: 20px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
+.brand-badge {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
+  display: grid; place-items: center; color: #fff; box-shadow: 0 2px 6px rgba(29,99,237,.35);
+}
+.nav { display: flex; align-items: center; gap: 4px; margin-left: 12px; height: 100%; }
+.nav button {
+  height: 100%; border: none; background: transparent; color: var(--muted);
+  font-size: 13px; font-weight: 500; padding: 0 14px; cursor: pointer;
+  position: relative; transition: color .15s ease;
+}
+.nav button:hover { color: var(--text); }
+.nav button.active { color: var(--blue); font-weight: 600; }
+.nav button.active::after {
+  content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2.5px;
+  background: var(--blue); border-radius: 2px 2px 0 0;
+}
+.top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.chip {
+  background: var(--surface-alt); border: 1px solid var(--line); color: var(--text-2);
+  border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text-2); cursor: pointer;
+  display: grid; place-items: center; transition: background .15s, border-color .15s;
+}
+.icon-btn:hover { background: var(--surface-alt); border-color: var(--blue); color: var(--blue); }
+
+/* Container */
+.wrap { max-width: 1190px; margin: 0 auto; padding: 22px 24px 36px; }
+.view { display: none; animation: fadeUp .18s ease-out; }
+.view.active { display: block; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Page Header */
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.hero h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.025em; display: inline-block; }
+.hero-underline { width: 84px; height: 2.5px; background: var(--blue); border-radius: 2px; margin-top: 5px; }
+.hero-sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+.actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.btn {
+  border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  border-radius: 8px; padding: 8px 15px; font-size: 13px; font-weight: 600;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+  transition: transform .08s, background .15s, border-color .15s, opacity .15s;
+}
+.btn:hover:not(:disabled) { background: var(--surface-alt); border-color: #CBD5E1; }
+.btn:active:not(:disabled) { transform: scale(.985); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 2px 8px rgba(29,99,237,.25); }
+.btn-primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); }
+.btn-danger { background: var(--crimson); border-color: var(--crimson); color: #fff; }
+.btn-danger:hover:not(:disabled) { opacity: .92; }
+.btn-ghost-danger { color: var(--crimson); border-color: #FECDD3; background: var(--surface); }
+.btn-ghost-danger:hover:not(:disabled) { background: var(--crimson-soft); }
+
+.state-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+  border-radius: 999px; font-size: 12px; font-weight: 600; margin-left: 10px; vertical-align: middle;
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st-stopped { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+.st-booting { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+.st-running { background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0; }
+.st-standby { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+
+/* Notice banner */
+.notice {
+  background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E;
+  border-radius: 10px; padding: 10px 14px; font-size: 12.5px;
+  display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+}
+[data-theme="dark"] .notice { background: #2D2208; border-color: #5C430E; color: #FDE68A; }
+.toast {
+  position: fixed; right: 24px; bottom: 24px; z-index: 90;
+  background: #0F172A; color: #fff; padding: 10px 16px; border-radius: 10px;
+  font-size: 12.5px; box-shadow: var(--shadow-lg); opacity: 0; transform: translateY(10px);
+  pointer-events: none; transition: opacity .2s, transform .2s;
+}
+.toast.show { opacity: 1; transform: translateY(0); }
+
+/* Cards & Grids */
+.card {
+  background: var(--surface); border-radius: var(--radius);
+  box-shadow: var(--shadow); border: 1px solid var(--line-soft); padding: 18px 20px;
+}
+.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.card-title { font-size: 14px; font-weight: 700; color: var(--text); }
+.card-link { font-size: 12px; font-weight: 600; color: var(--blue); cursor: pointer; background: none; border: none; padding: 0; }
+.card-link:hover { text-decoration: underline; }
+
+.grid-3 { display: grid; grid-template-columns: 1.02fr 1.28fr 0.92fr; gap: 16px; margin-bottom: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+/* VM Overview Hero Metric */
+.vm-big-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 12px; }
+.vm-big { font-size: 36px; font-weight: 800; color: var(--blue); line-height: 1; letter-spacing: -0.03em; }
+.vm-big small { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+.circle-badge {
+  width: 46px; height: 46px; border-radius: 50%; background: var(--blue-soft);
+  color: var(--blue); display: grid; place-items: center;
+}
+.seg-bar { height: 7px; border-radius: 99px; background: var(--line); display: flex; overflow: hidden; gap: 2px; margin-top: 10px; }
+.seg-bar > span { height: 100%; border-radius: 99px; transition: width .35s ease; }
+
+/* Pill Progress Bars (exact reference palette) */
+.res-row { display: grid; grid-template-columns: 70px 1fr 78px; align-items: center; gap: 12px; margin-bottom: 14px; }
+.res-row:last-child { margin-bottom: 0; }
+.res-label { font-size: 12px; color: var(--text-2); font-weight: 500; }
+.res-val { font-size: 12px; color: var(--muted); font-weight: 600; text-align: right; white-space: nowrap; }
+.pill-track { height: 11px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+.pill-fill { height: 100%; border-radius: 999px; transition: width .4s cubic-bezier(.22,1,.36,1); }
+.fill-crimson { background: linear-gradient(90deg, #F43F5E, #BE123C); }
+.fill-emerald { background: linear-gradient(90deg, #22C55E, #15803D); }
+.fill-amber { background: linear-gradient(90deg, #FBBF24, #EA580C); }
+
+/* Health Check */
+.health-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 12.5px;
+}
+.health-row:last-child { border-bottom: none; padding-bottom: 0; }
+.hc-badge { font-size: 11.5px; font-weight: 700; letter-spacing: .03em; }
+.hc-ok { color: var(--emerald); }
+.hc-info { color: var(--blue); }
+.hc-warn { color: #D97706; }
+
+/* Area Charts */
+.charts-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.chart-box { background: var(--surface-alt); border: 1px solid var(--line-soft); border-radius: 12px; padding: 12px 14px; }
+.chart-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.chart-name { font-size: 12px; font-weight: 600; color: var(--muted); }
+.chart-num { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.chart-svg { width: 100%; height: 108px; display: block; }
+
+/* Live Display / Preview Card */
+.display-box {
+  height: 184px; border-radius: 12px; background: var(--surface-alt); border: 1px solid var(--line);
+  display: grid; place-items: center; overflow: hidden; position: relative;
+}
+.display-box img { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.display-empty { text-align: center; color: var(--muted); padding: 16px; }
+.display-empty svg { color: #94A3B8; margin-bottom: 8px; }
+
+/* Table */
+.table-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.search {
+  border: 1px solid var(--line); background: var(--surface-alt); color: var(--text);
+  border-radius: 8px; padding: 7px 12px; font-size: 12.5px; width: 240px; outline: none;
+}
+.search:focus { border-color: var(--blue); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 9px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 11px 10px; font-size: 12.5px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+.st-dot { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px; }
+.st-dot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+
+/* Full-width Hidden Cold-Boot Overlay */
+.boot-overlay {
+  display: none; background: var(--surface); border-radius: 18px;
+  box-shadow: var(--shadow-lg); border: 1px solid var(--line);
+  padding: 46px 48px; margin-bottom: 18px; text-align: center;
+}
+.boot-overlay.active { display: block; animation: fadeUp .2s ease-out; }
+.boot-logo {
+  width: 66px; height: 66px; border-radius: 20px; margin: 0 auto 18px;
+  background: linear-gradient(135deg, #2563EB, #1D4ED8);
+  display: grid; place-items: center; color: #fff;
+  box-shadow: 0 10px 28px rgba(29,99,237,.32);
+}
+.boot-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin: 0 0 6px; }
+.boot-sub { font-size: 13.5px; color: var(--muted); margin: 0 0 26px; }
+.boot-bar-wrap { max-width: 580px; margin: 0 auto 12px; }
+.boot-track { height: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.boot-fill {
+  height: 100%; border-radius: 999px; transition: width .45s ease;
+  background: linear-gradient(90deg, #3B82F6, #1D63ED, #0EA5E9);
+}
+.boot-meta {
+  max-width: 580px; margin: 8px auto 26px; display: flex; justify-content: space-between;
+  font-size: 12.5px; font-weight: 600; color: var(--text-2);
+}
+.stages { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+.stage-pill {
+  padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  border: 1px solid var(--line); color: var(--muted); background: var(--surface-alt);
+}
+.stage-pill.done { background: var(--emerald-soft); border-color: #BBF7D0; color: #15803D; }
+.stage-pill.now { background: var(--blue-soft); border-color: #BFDBFE; color: var(--blue); }
+.boot-note { font-size: 12px; color: var(--muted); margin: 0 0 18px; }
+
+/* Configure Basic / Advanced Tabs (exact bottom-left reference!) */
+.subtabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.subtabs button {
+  padding: 10px 26px; border: none; background: transparent; cursor: pointer;
+  font-size: 13.5px; font-weight: 600; color: var(--muted); position: relative;
+}
+.subtabs button.active { color: var(--blue); }
+.subtabs button.active::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2.5px; background: var(--blue);
+}
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 26px; }
+.field label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 6px; }
+.field input[type="text"], .field input[type="number"], .field select {
+  width: 100%; border: 1px solid var(--line); background: var(--surface-alt);
+  color: var(--text); border-radius: 8px; padding: 8px 11px; font-size: 13px; outline: none;
+}
+.field input:focus, .field select:focus { border-color: var(--blue); }
+.range-row { display: flex; align-items: center; gap: 12px; }
+.range-row input[type="range"] { flex: 1; accent-color: var(--blue); }
+.range-val { font-weight: 700; min-width: 72px; text-align: right; color: var(--blue); }
+.check-row { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; margin: 6px 0; }
+.check-row input { width: 16px; height: 16px; accent-color: var(--blue); }
+
+/* App Tile */
+.app-tile {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 11px;
+  padding: 13px 14px; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.app-tile:hover { border-color: var(--blue); box-shadow: 0 3px 12px rgba(29,99,237,.12); }
+.app-tile b { display: block; font-size: 13px; margin-bottom: 2px; }
+.app-tile span { font-size: 11px; color: var(--muted); }
+
+/* Console */
+.console-box {
+  background: #0B1120; color: #E2E8F0; border-radius: 12px; padding: 14px;
+  font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; line-height: 1.5;
+  height: 500px; overflow: auto; white-space: pre-wrap; border: 1px solid #1E293B;
+}
+.drop-hint {
+  border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px;
+  text-align: center; color: var(--muted); font-size: 12.5px; background: var(--surface-alt);
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-badge">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71,19.5C17.88,20.74 17,21.95 15.66,21.97C14.32,22 13.89,21.18 12.37,21.18C10.84,21.18 10.37,21.95 9.1,22C7.79,22.05 6.8,20.68 5.96,19.47C4.25,17 2.94,12.45 4.7,9.39C5.57,7.87 7.13,6.91 8.82,6.88C10.1,6.86 11.32,7.75 12.11,7.75C12.89,7.75 14.37,6.68 15.92,6.84C16.57,6.87 18.39,7.1 19.56,8.82C19.47,8.88 17.39,10.1 17.41,12.63C17.44,15.65 20.06,16.66 20.09,16.67C20.06,16.74 19.67,18.11 18.71,19.5M13,3.5C13.73,2.67 14.94,2.04 15.94,2C16.07,3.17 15.6,4.35 14.9,5.19C14.21,6.04 13.07,6.7 11.95,6.61C11.8,5.46 12.36,4.26 13,3.5Z"/></svg>
+    </div>
+    <span>macOS 27 Studio</span>
+  </div>
+  <nav class="nav" id="mainNav">
+    <button data-view="dashboard" class="active">Dashboard</button>
+    <button data-view="configure">Configure</button>
+    <button data-view="apps">Apps</button>
+    <button data-view="sharing">Sharing</button>
+    <button data-view="console">Console</button>
+  </nav>
+  <div class="top-right">
+    <button class="icon-btn" title="Refresh" onclick="pollStatus()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+    <button class="icon-btn" id="themeBtn" title="Toggle Dark/Light" onclick="toggleTheme()">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <span class="chip" id="hostChip">X1 Elite · 12C · 16 GB</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- DASHBOARD VIEW -->
+  <section class="view active" id="view-dashboard">
+    <div class="hero">
+      <div>
+        <div>
+          <h1 id="heroTitle">Hello, Vivobook S15!</h1>
+          <span class="state-pill st-stopped" id="statePill"><span class="dot"></span><span id="stateText">Stopped</span></span>
+        </div>
+        <div class="hero-underline"></div>
+        <div class="hero-sub" id="heroSub">8 vCPU · 6.0 GB RAM · 1280×800 HD · Adreno X1-85 (dzn)</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btnStart" onclick="doAction('start')">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8,5 L19,12 L8,19 Z"/></svg>
+          <span id="btnStartTxt">Start macOS</span>
+        </button>
+        <button class="btn" id="btnSuspend" onclick="suspendOrResume()" disabled>Suspend (&lt;1s)</button>
+        <button class="btn" onclick="doAction('max_out')">Max Out</button>
+        <button class="btn btn-danger" onclick="confirmWipe()">Wipe &amp; Setup</button>
+      </div>
+    </div>
+
+    <div class="notice" id="coldNotice">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+      <span><b>First cold launch stays hidden with a progress bar</b> until the macOS Setup screen or Desktop is ready (~3 min on WHPX). Closing afterwards puts macOS into <b>Instant Standby (0% CPU)</b> so every launch after that resumes in under 1 second.</span>
+    </div>
+
+    <!-- HIDDEN COLD-BOOT FULL PROGRESS PANEL -->
+    <div class="boot-overlay" id="bootOverlay">
+      <div class="boot-logo">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71,19.5C17.88,20.74 17,21.95 15.66,21.97C14.32,22 13.89,21.18 12.37,21.18C10.84,21.18 10.37,21.95 9.1,22C7.79,22.05 6.8,20.68 5.96,19.47C4.25,17 2.94,12.45 4.7,9.39C5.57,7.87 7.13,6.91 8.82,6.88C10.1,6.86 11.32,7.75 12.11,7.75C12.89,7.75 14.37,6.68 15.92,6.84C16.57,6.87 18.39,7.1 19.56,8.82C19.47,8.88 17.39,10.1 17.41,12.63C17.44,15.65 20.06,16.66 20.09,16.67C20.06,16.74 19.67,18.11 18.71,19.5M13,3.5C13.73,2.67 14.94,2.04 15.94,2C16.07,3.17 15.6,4.35 14.9,5.19C14.21,6.04 13.07,6.7 11.95,6.61C11.8,5.46 12.36,4.26 13,3.5Z"/></svg>
+      </div>
+      <h2 class="boot-title" id="bootStageLabel">Starting macOS 27...</h2>
+      <p class="boot-sub">macOS will open automatically as soon as the Setup screen or Desktop is ready.</p>
+      <div class="boot-bar-wrap">
+        <div class="boot-track"><div class="boot-fill" id="bootBarFill" style="width:18%"></div></div>
+      </div>
+      <div class="boot-meta">
+        <span id="bootPct">18%</span>
+        <span id="bootTimer">00:00 elapsed</span>
+      </div>
+      <div class="stages">
+        <span class="stage-pill done" id="st1">1 · UEFI &amp; HD</span>
+        <span class="stage-pill now" id="st2">2 · XNU Kernel</span>
+        <span class="stage-pill" id="st3">3 · Adreno vGPU</span>
+        <span class="stage-pill" id="st4">4 · Setup / Desktop</span>
+      </div>
+      <p class="boot-note">QEMU window is kept hidden while loading so you never see raw console output.</p>
+      <div style="display:flex;justify-content:center;gap:10px">
+        <button class="btn" onclick="doAction('peek_display')">Show raw display</button>
+        <button class="btn btn-ghost-danger" onclick="doAction('stop')">Cancel Boot</button>
+      </div>
+    </div>
+
+    <!-- MAIN DASHBOARD CARDS (hidden when full boot overlay is active) -->
+    <div id="dashBody">
+      <!-- 3-Column Bento Top Row -->
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">VM Overview</span>
+            <button class="card-link" onclick="switchView('configure')">Edit</button>
+          </div>
+          <div class="vm-big-row">
+            <div class="vm-big">27.3<small>Tahoe / 26C60</small></div>
+            <div class="circle-badge">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71,19.5C17.88,20.74 17,21.95 15.66,21.97C14.32,22 13.89,21.18 12.37,21.18C10.84,21.18 10.37,21.95 9.1,22C7.79,22.05 6.8,20.68 5.96,19.47C4.25,17 2.94,12.45 4.7,9.39C5.57,7.87 7.13,6.91 8.82,6.88C10.1,6.86 11.32,7.75 12.11,7.75C12.89,7.75 14.37,6.68 15.92,6.84C16.57,6.87 18.39,7.1 19.56,8.82C19.47,8.88 17.39,10.1 17.41,12.63C17.44,15.65 20.06,16.66 20.09,16.67C20.06,16.74 19.67,18.11 18.71,19.5M13,3.5C13.73,2.67 14.94,2.04 15.94,2C16.07,3.17 15.6,4.35 14.9,5.19C14.21,6.04 13.07,6.7 11.95,6.61C11.8,5.46 12.36,4.26 13,3.5Z"/></svg>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--muted)" id="ovSpecLine">VirtualMac2,1 · 8 vCPU · 6.0 GB · 1280×800</div>
+          <div class="seg-bar">
+            <span style="width:45%;background:var(--emerald)"></span>
+            <span style="width:30%;background:var(--blue)"></span>
+            <span style="width:25%;background:var(--amber)"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Resource Overview</span>
+            <button class="card-link" onclick="switchView('configure')">Tune</button>
+          </div>
+          <div class="res-row">
+            <span class="res-label">Active CPU</span>
+            <div class="pill-track"><div class="pill-fill fill-crimson" id="barCpu" style="width:4%"></div></div>
+            <span class="res-val" id="valCpu">0.0% / 8C</span>
+          </div>
+          <div class="res-row">
+            <span class="res-label">Active RAM</span>
+            <div class="pill-track"><div class="pill-fill fill-emerald" id="barRam" style="width:4%"></div></div>
+            <span class="res-val" id="valRam">0 / 6.0 GB</span>
+          </div>
+          <div class="res-row">
+            <span class="res-label">Root Disk</span>
+            <div class="pill-track"><div class="pill-fill fill-amber" id="barDisk" style="width:62%"></div></div>
+            <span class="res-val" id="valDisk">24.0 GB</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Health Check</span>
+            <button class="card-link" onclick="switchView('console')">Logs</button>
+          </div>
+          <div id="healthList">
+            <div class="health-row"><span>WHPX Hypervisor</span><span class="hc-badge hc-ok">OK</span></div>
+            <div class="health-row"><span>Adreno X1-85 vGPU</span><span class="hc-badge hc-info">READY</span></div>
+            <div class="health-row"><span>VirtIO Audio &amp; Net</span><span class="hc-badge hc-ok">READY</span></div>
+            <div class="health-row"><span>WebDAV &amp; Agent</span><span class="hc-badge hc-ok">OK</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-Column Middle Row -->
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Statistics Overview</span>
+            <span style="font-size:11.5px;color:var(--muted)">Live 30s Telemetry</span>
+          </div>
+          <div class="charts-pair">
+            <div class="chart-box">
+              <div class="chart-top">
+                <span class="chart-name">vCPU</span>
+                <span class="chart-num" id="chartCpuNum" style="color:var(--crimson)">0%</span>
+              </div>
+              <svg class="chart-svg" id="svgCpu" viewBox="0 0 260 100" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="gCpu" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#E11D48" stop-opacity="0.34"/>
+                    <stop offset="100%" stop-color="#E11D48" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <path id="areaCpu" fill="url(#gCpu)" d="M0,95 L260,95 L260,100 L0,100 Z"/>
+                <path id="lineCpu" fill="none" stroke="#E11D48" stroke-width="2.2" d="M0,95 L260,95"/>
+              </svg>
+            </div>
+            <div class="chart-box">
+              <div class="chart-top">
+                <span class="chart-name">RAM</span>
+                <span class="chart-num" id="chartRamNum" style="color:var(--blue)">0 MB</span>
+              </div>
+              <svg class="chart-svg" id="svgRam" viewBox="0 0 260 100" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="gRam" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#1D63ED" stop-opacity="0.34"/>
+                    <stop offset="100%" stop-color="#1D63ED" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <path id="areaRam" fill="url(#gRam)" d="M0,95 L260,95 L260,100 L0,100 Z"/>
+                <path id="lineRam" fill="none" stroke="#1D63ED" stroke-width="2.2" d="M0,95 L260,95"/>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Display Preview</span>
+            <button class="card-link" onclick="doAction('screenshot')">Screenshot</button>
+          </div>
+          <div class="display-box" id="displayBox">
+            <img id="previewImg" alt="Live macOS preview" style="display:none">
+            <div class="display-empty" id="displayEmpty">
+              <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71,19.5C17.88,20.74 17,21.95 15.66,21.97C14.32,22 13.89,21.18 12.37,21.18C10.84,21.18 10.37,21.95 9.1,22C7.79,22.05 6.8,20.68 5.96,19.47C4.25,17 2.94,12.45 4.7,9.39C5.57,7.87 7.13,6.91 8.82,6.88C10.1,6.86 11.32,7.75 12.11,7.75C12.89,7.75 14.37,6.68 15.92,6.84C16.57,6.87 18.39,7.1 19.56,8.82C19.47,8.88 17.39,10.1 17.41,12.63C17.44,15.65 20.06,16.66 20.09,16.67C20.06,16.74 19.67,18.11 18.71,19.5M13,3.5C13.73,2.67 14.94,2.04 15.94,2C16.07,3.17 15.6,4.35 14.9,5.19C14.21,6.04 13.07,6.7 11.95,6.61C11.8,5.46 12.36,4.26 13,3.5Z"/></svg>
+              <div style="font-weight:600;color:var(--text-2);font-size:13px">Ready to launch macOS 27</div>
+              <div style="font-size:11.5px;margin-top:2px">Click Start macOS — opens directly into Setup / Desktop</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Full-Width Subsystems Table -->
+      <div class="card">
+        <div class="table-tools">
+          <input type="text" class="search" id="tblSearch" placeholder="Search subsystems..." oninput="filterTable()">
+          <div style="display:flex;gap:8px">
+            <button class="btn" onclick="doAction('pin_apps')">Pin macOS Apps</button>
+            <button class="btn" onclick="doAction('open_share_folder')">Open Shared Folder</button>
+            <button class="btn" onclick="doAction('shutdown')" id="btnShutdown" disabled>Shut Down</button>
+            <button class="btn btn-ghost-danger" onclick="doAction('stop')" id="btnStop" disabled>Force Off</button>
+          </div>
+        </div>
+        <table id="subTable">
+          <thead>
+            <tr><th>Subsystem</th><th>Endpoint / Driver</th><th>Role</th><th>Mode</th><th>Status</th></tr>
+          </thead>
+          <tbody id="subTbody">
+            <tr><td><b>macOS 27 VM</b></td><td>QEMU 11.2 · WHPX ARM64</td><td>Guest OS (26C60)</td><td id="tbRes">1280×800</td><td><span class="st-dot" id="tbVmSt" style="color:#B91C1C">Stopped</span></td></tr>
+            <tr><td><b>Adreno X1-85 vGPU</b></td><td>xm2v-server :7001 · dzn</td><td>Metal-to-Vulkan</td><td>Auto</td><td><span class="st-dot" id="tbGpuSt" style="color:var(--blue)">Ready</span></td></tr>
+            <tr><td><b>Shared Folder</b></td><td id="tbDav">http://10.0.2.2:8787/dav</td><td>Finder WebDAV</td><td>RFC 4918</td><td><span class="st-dot" style="color:var(--emerald)">Live</span></td></tr>
+            <tr><td><b>Guest Agent</b></td><td>macos-guest-agent.js (JXA)</td><td>Clipboard &amp; Coherence</td><td>Text + PNG</td><td><span class="st-dot" id="tbAgentSt" style="color:var(--muted)">Waiting</span></td></tr>
+            <tr><td><b>Audio &amp; Ethernet</b></td><td>VirtIO-SND · VirtIO-Net</td><td>dsound · SLIRP en0</td><td>Duplex</td><td><span class="st-dot" style="color:var(--emerald)">Ready</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURE VIEW (Basic / Advanced Tabs matching reference modal!) -->
+  <section class="view" id="view-configure">
+    <div class="hero">
+      <div>
+        <h1>Configure VM</h1>
+        <div class="hero-underline"></div>
+        <div class="hero-sub">Hardware sizing, display resolution, storage, and instant standby behavior</div>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="doAction('max_out')">Max Out</button>
+        <button class="btn" onclick="doAction('balanced')">Balanced</button>
+        <button class="btn" onclick="doAction('battery')">Battery Saver</button>
+        <button class="btn btn-primary" onclick="saveCfg()">Save Changes</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="subtabs">
+        <button class="active" data-stab="basic" onclick="switchSubTab('basic')">Basic</button>
+        <button data-stab="advanced" onclick="switchSubTab('advanced')">Advanced</button>
+      </div>
+      <div id="stab-basic">
+        <div class="form-grid">
+          <div class="field">
+            <label>VM Name</label>
+            <input type="text" id="cfgName">
+          </div>
+          <div class="field">
+            <label>Display Resolution (ramfb HD)</label>
+            <select id="cfgRes">
+              <option value="1280x800">1280×800 (HD 16:10 · Recommended)</option>
+              <option value="1440x900">1440×900 (WXGA+)</option>
+              <option value="1600x900">1600×900 (HD+)</option>
+              <option value="1920x1080">1920×1080 (Full HD)</option>
+              <option value="1024x768">1024×768 (Compact)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Memory (RAM — XNU k27 verified ceiling 6.0 GB)</label>
+            <div class="range-row">
+              <input type="range" id="cfgRam" min="2048" max="6144" step="512" oninput="updRange()">
+              <span class="range-val" id="cfgRamLbl">6.0 GB</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Processor Cores (vCPU)</label>
+            <div class="range-row">
+              <input type="range" id="cfgCpu" min="1" max="8" step="1" oninput="updRange()">
+              <span class="range-val" id="cfgCpuLbl">8 vCPU</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>New Virtual Data Disk Size (GB)</label>
+            <div class="range-row">
+              <input type="range" id="cfgDiskGB" min="1" max="256" step="1" value="15" oninput="updRange()">
+              <span class="range-val" id="cfgDiskLbl">15 GB</span>
+            </div>
+          </div>
+          <div class="field">
+            <label>Power &amp; Visual Options</label>
+            <label class="check-row"><input type="checkbox" id="cfgVgpu"> Enable Adreno X1-85 vGPU (xm2v-server)</label>
+            <label class="check-row"><input type="checkbox" id="cfgStandby"> Keep macOS in Instant Standby (0% CPU) on close</label>
+            <label class="check-row"><input type="checkbox" id="cfgSyncApp"> Sync Windows Light / Dark theme with macOS</label>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--line);margin-top:20px;padding-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="doAction('create_disk')">Create Data Disk</button>
+          <button class="btn" onclick="doAction('create_backup')">Create Clean Backup</button>
+          <button class="btn" onclick="doAction('reset_nvram')">Reset NVRAM</button>
+          <button class="btn" onclick="doAction('open_vm_folder')">Open VM Folder</button>
+          <button class="btn btn-ghost-danger" onclick="confirmWipe()">Wipe &amp; Run Setup</button>
+        </div>
+      </div>
+      <div id="stab-advanced" style="display:none">
+        <div class="form-grid">
+          <div class="field"><label>QEMU Executable</label><input type="text" id="cfgQemu"></div>
+          <div class="field"><label>Accelerator</label><select id="cfgAccel"><option value="whpx">whpx (Hardware Accelerated)</option><option value="tcg">tcg (Software)</option></select></div>
+          <div class="field"><label>Display Controller</label><select id="cfgDisplay"><option value="ramfb (sdl)">ramfb (sdl)</option><option value="ramfb (gtk)">ramfb (gtk)</option><option value="virtio-gpu-pci (sdl)">virtio-gpu-pci (sdl)</option></select></div>
+          <div class="field"><label>vGPU Backend</label><select id="cfgVgpuDrv"><option value="auto">auto (Adreno dzn preferred)</option><option value="dzn">dzn (Vulkan on D3D12)</option><option value="qcvk">qcvk (Experimental)</option></select></div>
+          <div class="field"><label>Audio Backend</label><select id="cfgAudio"><option value="dsound">dsound</option><option value="sdl">sdl</option><option value="none">none</option></select></div>
+          <div class="field"><label>SSH Port / User</label><div style="display:flex;gap:8px"><input type="number" id="cfgSshPort" style="width:110px"><input type="text" id="cfgSshUser"></div></div>
+          <div class="field"><label>Boot ESP Image</label><input type="text" id="cfgBootDisk"></div>
+          <div class="field"><label>macOS Root Image (os-full.raw)</label><input type="text" id="cfgRootDisk"></div>
+          <div class="field"><label>Optional Data Disk</label><input type="text" id="cfgDataDisk"></div>
+          <div class="field"><label>Extra QEMU Flags</label><input type="text" id="cfgExtra"></div>
+        </div>
+        <div style="margin-top:12px;display:flex;gap:20px">
+          <label class="check-row"><input type="checkbox" id="cfgRootRo"> Mount root read-only</label>
+          <label class="check-row"><input type="checkbox" id="cfgAttachData"> Attach extra data disk</label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- APPS & COHERENCE VIEW -->
+  <section class="view" id="view-apps">
+    <div class="hero">
+      <div>
+        <h1>Apps &amp; Coherence</h1>
+        <div class="hero-underline"></div>
+        <div class="hero-sub">Launch macOS apps directly or pin shortcuts to your Windows Desktop &amp; Start Menu</div>
+      </div>
+      <div class="actions">
+        <input type="text" class="search" id="appSearch" placeholder="Filter apps..." oninput="renderApps()">
+        <button class="btn btn-primary" onclick="doAction('pin_apps')">Pin to Start Menu</button>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="grid-apps" id="appGrid"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="card-title">Open URL in macOS Safari &amp; Quick Shortcuts</span></div>
+      <div style="display:flex;gap:10px;margin-bottom:14px">
+        <input type="text" id="urlInput" class="search" style="flex:1" value="https://www.apple.com">
+        <button class="btn btn-primary" onclick="doAction('open_url', document.getElementById('urlInput').value)">Open in Safari</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" onclick="doAction('key_shortcut','spotlight')">Spotlight (Cmd+Space)</button>
+        <button class="btn" onclick="doAction('key_shortcut','switcher')">App Switcher</button>
+        <button class="btn" onclick="doAction('key_shortcut','fullscreen')">Fullscreen</button>
+        <button class="btn" onclick="doAction('sync_theme')">Sync Appearance</button>
+        <button class="btn" onclick="doAction('open_ssh')">SSH Terminal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHARING & TOOLS VIEW -->
+  <section class="view" id="view-sharing">
+    <div class="hero">
+      <div>
+        <h1>Sharing &amp; Guest Tools</h1>
+        <div class="hero-underline"></div>
+        <div class="hero-sub">Native Finder WebDAV folder, bidirectional clipboard (Text + PNG), and zero-config Guest Agent</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" onclick="doAction('generate_guest_tools')">Generate Guest Tools</button>
+        <button class="btn" onclick="doAction('open_share_folder')">Open Folder</button>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head"><span class="card-title">Native Finder WebDAV Folder</span><span class="hc-badge hc-ok">RFC 4918</span></div>
+        <div class="field" style="margin-bottom:12px"><label>Host Folder Path</label><input type="text" id="cfgSharePath"></div>
+        <div class="field" style="margin-bottom:12px"><label>Bridge Port</label><input type="number" id="cfgSharePort" style="width:120px"></div>
+        <label class="check-row"><input type="checkbox" id="cfgShareOn"> Serve Shared Folder automatically on /dav and /</label>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn" onclick="doAction('remount_share')">Remount in Finder</button>
+          <button class="btn" onclick="copyDav()">Copy WebDAV URL</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Bidirectional Clipboard &amp; SSH</span><span id="clipBadge" style="font-size:12px;color:var(--emerald);font-weight:600">Ready</span></div>
+        <label class="check-row"><input type="checkbox" id="cfgClipOn"> Auto-sync Text &amp; PNG images (echo-loop safe)</label>
+        <div style="display:flex;gap:8px;margin:14px 0">
+          <button class="btn" onclick="doAction('clip_push')">Push to macOS</button>
+          <button class="btn" onclick="doAction('clip_pull')">Pull from macOS</button>
+          <button class="btn" onclick="doAction('test_ssh')">Test SSH</button>
+        </div>
+        <div class="drop-hint">Tip: Drag &amp; drop any file onto this window to share it immediately with macOS Finder (<b>~/WindowsShared</b>).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONSOLE VIEW -->
+  <section class="view" id="view-console">
+    <div class="hero">
+      <div>
+        <h1>Live Console</h1>
+        <div class="hero-underline"></div>
+        <div class="hero-sub">Streaming logs from QEMU, Adreno vGPU (xm2v-server), Guest Agent, and WebDAV</div>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="setLogFilter('all')">All</button>
+        <button class="btn" onclick="setLogFilter('qemu')">QEMU</button>
+        <button class="btn" onclick="setLogFilter('xm2v')">vGPU</button>
+        <button class="btn" onclick="setLogFilter('agent')">Agent</button>
+        <button class="btn" onclick="setLogFilter('share')">Sharing</button>
+        <button class="btn btn-ghost-danger" onclick="doAction('clear_logs');pollLogs()">Clear</button>
+      </div>
+    </div>
+    <div class="console-box" id="consoleBox">Waiting for logs...</div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const previewMode = new URLSearchParams(location.search).get('preview');
+let lastCfg = null;
+let lastApps = ["Finder","Safari","Terminal","System Settings","Activity Monitor","TextEdit","Notes","Preview","Calculator","Calendar","Mail","Photos"];
+let logFilter = 'all';
+
+function showToast(msg) {
+  if (!msg) return;
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function switchView(v) {
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
+  if (v === 'console') pollLogs();
+  if (v === 'apps') renderApps();
+}
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => switchView(b.dataset.view));
+
+function switchSubTab(t) {
+  document.querySelectorAll('.subtabs button').forEach(b => b.classList.toggle('active', b.dataset.stab === t));
+  document.getElementById('stab-basic').style.display = t === 'basic' ? 'block' : 'none';
+  document.getElementById('stab-advanced').style.display = t === 'advanced' ? 'block' : 'none';
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  doAction('set_theme', dark ? 'dark' : 'light');
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('theme:' + (dark ? 'dark' : 'light'));
+}
+
+async function doAction(action, arg = '') {
+  try {
+    const r = await fetch('/api/action', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({action, arg}) });
+    const j = await r.json();
+    if (j.message) showToast(j.message);
+    pollStatus();
+  } catch (e) { showToast('Action failed'); }
+}
+
+function suspendOrResume() {
+  const txt = document.getElementById('btnSuspend').textContent;
+  doAction(txt.includes('Resume') ? 'resume' : 'suspend');
+}
+
+function confirmWipe() {
+  if (confirm('Reset macOS VM back to the Setup Assistant screen?')) doAction('wipe_setup');
+}
+
+function copyDav() {
+  const u = document.getElementById('tbDav').textContent;
+  navigator.clipboard?.writeText(u);
+  showToast('Copied ' + u);
+}
+
+function updRange() {
+  const ram = +document.getElementById('cfgRam').value;
+  document.getElementById('cfgRamLbl').textContent = (ram / 1024).toFixed(1) + ' GB';
+  document.getElementById('cfgCpuLbl').textContent = document.getElementById('cfgCpu').value + ' vCPU';
+  document.getElementById('cfgDiskLbl').textContent = document.getElementById('cfgDiskGB').value + ' GB';
+}
+
+function populateCfg(cfg) {
+  if (!cfg) return;
+  const focused = document.activeElement && ['INPUT','SELECT'].includes(document.activeElement.tagName);
+  if (lastCfg && focused) return;
+  lastCfg = cfg;
+  document.getElementById('cfgName').value = cfg.VmName || '';
+  document.getElementById('cfgRes').value = cfg.Resolution || '1280x800';
+  document.getElementById('cfgRam').value = cfg.RamMB || 6144;
+  document.getElementById('cfgCpu').value = cfg.CpuCores || 8;
+  document.getElementById('cfgDiskGB').value = cfg.DataDiskSizeGB || 15;
+  document.getElementById('cfgVgpu').checked = cfg.EnableVgpu !== false;
+  document.getElementById('cfgStandby').checked = cfg.StandbyOnClose !== false;
+  document.getElementById('cfgSyncApp').checked = !!cfg.SyncAppearance;
+  document.getElementById('cfgQemu').value = cfg.QemuPath || '';
+  document.getElementById('cfgAccel').value = cfg.Accelerator || 'whpx';
+  document.getElementById('cfgDisplay').value = cfg.DisplayMode || 'ramfb (sdl)';
+  document.getElementById('cfgVgpuDrv').value = cfg.VgpuDriver || 'auto';
+  document.getElementById('cfgAudio').value = cfg.AudioBackend || 'dsound';
+  document.getElementById('cfgSshPort').value = cfg.SshPort || 2222;
+  document.getElementById('cfgSshUser').value = cfg.SshUser || 'macos';
+  document.getElementById('cfgBootDisk').value = cfg.BootDiskPath || '';
+  document.getElementById('cfgRootDisk').value = cfg.RootDiskPath || '';
+  document.getElementById('cfgDataDisk').value = cfg.DataDiskPath || '';
+  document.getElementById('cfgExtra').value = cfg.ExtraArgs || '';
+  document.getElementById('cfgRootRo').checked = !!cfg.RootReadOnly;
+  document.getElementById('cfgAttachData').checked = !!cfg.AttachDataDisk;
+  document.getElementById('cfgSharePath').value = cfg.SharedFolderPath || '';
+  document.getElementById('cfgSharePort').value = cfg.SharedFolderPort || 8787;
+  document.getElementById('cfgShareOn').checked = cfg.SharedFolderEnabled !== false;
+  document.getElementById('cfgClipOn').checked = cfg.SharedClipboardEnabled !== false;
+  updRange();
+}
+
+async function saveCfg() {
+  const c = Object.assign({}, lastCfg || {});
+  c.VmName = document.getElementById('cfgName').value.trim();
+  c.Resolution = document.getElementById('cfgRes').value;
+  c.RamMB = +document.getElementById('cfgRam').value;
+  c.CpuCores = +document.getElementById('cfgCpu').value;
+  c.DataDiskSizeGB = +document.getElementById('cfgDiskGB').value;
+  c.EnableVgpu = document.getElementById('cfgVgpu').checked;
+  c.StandbyOnClose = document.getElementById('cfgStandby').checked;
+  c.SyncAppearance = document.getElementById('cfgSyncApp').checked;
+  c.QemuPath = document.getElementById('cfgQemu').value.trim();
+  c.Accelerator = document.getElementById('cfgAccel').value;
+  c.DisplayMode = document.getElementById('cfgDisplay').value;
+  c.VgpuDriver = document.getElementById('cfgVgpuDrv').value;
+  c.AudioBackend = document.getElementById('cfgAudio').value;
+  c.SshPort = +document.getElementById('cfgSshPort').value || 2222;
+  c.SshUser = document.getElementById('cfgSshUser').value.trim() || 'macos';
+  c.BootDiskPath = document.getElementById('cfgBootDisk').value.trim();
+  c.RootDiskPath = document.getElementById('cfgRootDisk').value.trim();
+  c.DataDiskPath = document.getElementById('cfgDataDisk').value.trim();
+  c.ExtraArgs = document.getElementById('cfgExtra').value.trim();
+  c.RootReadOnly = document.getElementById('cfgRootRo').checked;
+  c.AttachDataDisk = document.getElementById('cfgAttachData').checked;
+  c.SharedFolderPath = document.getElementById('cfgSharePath').value.trim();
+  c.SharedFolderPort = +document.getElementById('cfgSharePort').value || 8787;
+  c.SharedFolderEnabled = document.getElementById('cfgShareOn').checked;
+  c.SharedClipboardEnabled = document.getElementById('cfgClipOn').checked;
+  await fetch('/api/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(c) });
+  lastCfg = c;
+  showToast('Configuration saved.');
+  pollStatus();
+}
+
+function drawArea(vals, lineId, areaId) {
+  if (!vals || vals.length < 2) return;
+  const w = 260, h = 100, pad = 6;
+  const pts = vals.map((v, i) => [
+    (i / (vals.length - 1)) * w,
+    h - pad - (Math.max(0, Math.min(100, v)) / 100) * (h - pad * 2)
+  ]);
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const xc = ((pts[i-1][0] + pts[i][0]) / 2).toFixed(1);
+    const yc = ((pts[i-1][1] + pts[i][1]) / 2).toFixed(1);
+    d += ` Q${pts[i-1][0].toFixed(1)},${pts[i-1][1].toFixed(1)} ${xc},${yc}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+  document.getElementById(lineId).setAttribute('d', d);
+  document.getElementById(areaId).setAttribute('d', d + ` L${w},${h} L0,${h} Z`);
+}
+
+function renderApps() {
+  const q = (document.getElementById('appSearch').value || '').toLowerCase();
+  const grid = document.getElementById('appGrid');
+  grid.innerHTML = '';
+  lastApps.filter(a => a.toLowerCase().includes(q)).slice(0, 28).forEach(app => {
+    const b = document.createElement('button');
+    b.className = 'app-tile';
+    b.innerHTML = `<b>${app}</b><span>Launch in macOS 27</span>`;
+    b.onclick = () => doAction('launch_app', app);
+    grid.appendChild(b);
+  });
+}
+
+function filterTable() {
+  const q = (document.getElementById('tblSearch').value || '').toLowerCase();
+  document.querySelectorAll('#subTbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function setLogFilter(f) { logFilter = f; pollLogs(); }
+async function pollLogs() {
+  try {
+    const r = await fetch('/api/logs?filter=' + encodeURIComponent(logFilter));
+    const arr = await r.json();
+    const box = document.getElementById('consoleBox');
+    box.textContent = arr.map(e => `[${e.time}] [${e.tag}] ${e.text}`).join('\n') || 'No logs yet.';
+    box.scrollTop = box.scrollHeight;
+  } catch {}
+}
+
+function fmtMMSS(sec) {
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function applyStateUI(s) {
+  if (previewMode === 'booting') {
+    s = Object.assign({}, s, {
+      vmState: 'booting', bootStage: 2, bootPercent: 64, bootElapsedSec: 84,
+      bootStageLabel: 'Initializing Adreno X1-85 vGPU & WindowServer...',
+      cpuHistory: [12,28,55,72,68,84,79,88,75,64,71,82,76,68,72,81,86,74,69,75],
+      ramHistory: [10,22,34,45,52,58,64,69,72,74,77,78,80,81,82,83,84,84,85,86]
+    });
+  } else if (previewMode === 'dashboard') {
+    s = Object.assign({}, s, {
+      cpuHistory: [8,14,19,24,18,32,27,21,28,36,29,22,19,26,34,30,24,20,25,22],
+      ramHistory: [12,18,25,31,38,44,48,54,59,62,64,66,68,67,69,71,72,73,72,74],
+      cpuPct: 22.4, ramUsedMB: 4460
+    });
+  }
+
+  const stMap = {
+    stopped: ['st-stopped', 'Stopped', '#B91C1C'],
+    booting: ['st-booting', 'Starting...', '#1D4ED8'],
+    running: ['st-running', 'Running', '#15803D'],
+    standby: ['st-standby', 'Instant Standby', '#B45309']
+  };
+  const [cls, label, col] = stMap[s.vmState] || stMap.stopped;
+  const pill = document.getElementById('statePill');
+  pill.className = 'state-pill ' + cls;
+  document.getElementById('stateText').textContent = label;
+  document.getElementById('tbVmSt').textContent = label;
+  document.getElementById('tbVmSt').style.color = col;
+
+  const isBooting = s.vmState === 'booting';
+  const isRunning = s.vmState === 'running' || isBooting;
+  document.getElementById('bootOverlay').classList.toggle('active', isBooting);
+  document.getElementById('dashBody').style.display = isBooting ? 'none' : 'block';
+  document.getElementById('coldNotice').style.display = (s.vmState === 'stopped') ? 'flex' : 'none';
+
+  document.getElementById('btnStart').disabled = isRunning;
+  document.getElementById('btnStartTxt').textContent = s.vmState === 'standby' ? 'Resume (<1s)' : 'Start macOS';
+  document.getElementById('btnSuspend').disabled = !isRunning && s.vmState !== 'standby';
+  document.getElementById('btnSuspend').textContent = s.vmState === 'standby' ? 'Resume (<1s)' : 'Suspend (<1s)';
+  document.getElementById('btnShutdown').disabled = !isRunning;
+  document.getElementById('btnStop').disabled = !isRunning && s.vmState !== 'standby';
+
+  if (isBooting) {
+    document.getElementById('bootStageLabel').textContent = s.bootStageLabel;
+    document.getElementById('bootBarFill').style.width = s.bootPercent + '%';
+    document.getElementById('bootPct').textContent = s.bootPercent + '%';
+    document.getElementById('bootTimer').textContent = fmtMMSS(s.bootElapsedSec) + ' elapsed';
+    const st = s.bootStage >= 2 ? 3 : (s.bootElapsedSec >= 12 ? 2 : 1);
+    [1,2,3,4].forEach(i => {
+      const el = document.getElementById('st' + i);
+      el.className = 'stage-pill ' + (i < st ? 'done' : i === st ? 'now' : '');
+    });
+  }
+
+  const resStr = (s.resolution || '1280x800').replace('x', '×');
+  const ramGb = (s.ramAllocMB / 1024).toFixed(1);
+  document.getElementById('heroSub').textContent = `${s.cpuCores} vCPU · ${ramGb} GB RAM · ${resStr} HD · Adreno X1-85 (${s.vgpuDriver})`;
+  document.getElementById('ovSpecLine').textContent = `VirtualMac2,1 · ${s.cpuCores} vCPU · ${ramGb} GB · ${resStr}`;
+  document.getElementById('hostChip').textContent = `X1 Elite · ${s.hostCores}C · ${Math.round(s.hostRamMB/1024)} GB`;
+  document.getElementById('tbRes').textContent = resStr;
+  document.getElementById('tbDav').textContent = `http://10.0.2.2:${s.sharePort}/dav`;
+  document.getElementById('tbGpuSt').textContent = s.vgpuWorkers > 0 ? `${s.vgpuWorkers} active` : 'Ready';
+  document.getElementById('tbAgentSt').textContent = s.agentOnline ? `Live (${s.agentVer})` : 'Waiting';
+  document.getElementById('tbAgentSt').style.color = s.agentOnline ? 'var(--emerald)' : 'var(--muted)';
+  document.getElementById('clipBadge').textContent = s.clipStatus || 'Ready';
+
+  document.getElementById('barCpu').style.width = Math.max(4, Math.min(100, s.cpuPct)) + '%';
+  document.getElementById('valCpu').textContent = `${s.cpuPct.toFixed(1)}% / ${s.cpuCores}C`;
+  const ramPct = s.ramAllocMB > 0 ? Math.min(100, (s.ramUsedMB * 100) / s.ramAllocMB) : 0;
+  document.getElementById('barRam').style.width = Math.max(4, ramPct) + '%';
+  document.getElementById('valRam').textContent = `${(s.ramUsedMB / 1024).toFixed(1)} / ${ramGb} GB`;
+  document.getElementById('valDisk').textContent = `${(s.rootDiskGB || 24).toFixed(1)} GB`;
+
+  document.getElementById('chartCpuNum').textContent = `${Math.round(s.cpuPct)}%`;
+  document.getElementById('chartRamNum').textContent = `${s.ramUsedMB} MB`;
+  drawArea(s.cpuHistory, 'lineCpu', 'areaCpu');
+  drawArea(s.ramHistory, 'lineRam', 'areaRam');
+
+  if (s.health) {
+    document.getElementById('healthList').innerHTML = s.health.map(h =>
+      `<div class="health-row"><span>${h.name}</span><span class="hc-badge hc-${h.tone}">${h.status}</span></div>`
+    ).join('');
+  }
+  if (s.apps && s.apps.length) lastApps = s.apps;
+  if (s.config) {
+    populateCfg(s.config);
+    if (s.config.Theme === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  }
+
+  if (s.vmState === 'running') {
+    const img = document.getElementById('previewImg');
+    img.src = '/api/preview.png?t=' + Date.now();
+    img.onload = () => { img.style.display = 'block'; document.getElementById('displayEmpty').style.display = 'none'; };
+    img.onerror = () => { img.style.display = 'none'; document.getElementById('displayEmpty').style.display = 'block'; };
+  }
+}
+
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const s = await r.json();
+    applyStateUI(s);
+  } catch {}
+}
+
+if (previewMode && ['dashboard','booting','configure','apps','sharing','console'].includes(previewMode)) {
+  if (previewMode === 'configure' || previewMode === 'apps' || previewMode === 'sharing' || previewMode === 'console') {
+    switchView(previewMode);
+  }
+}
+renderApps();
+pollStatus();
+setInterval(() => { if (!previewMode) pollStatus(); }, 1800);
+</script>
+</body>
+</html>

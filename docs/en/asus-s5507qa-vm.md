@@ -670,6 +670,13 @@ Physical ASUS Vivobook S 15 S5507QA — none of these have been done:
   disk/NVRAM-reset settings and a 15 GB virtual data disk (`macos-15g.img`). Cleaned temporary
   logs, screenshots, and helper artifacts.
 
+- **2026-12-27 — `DarwinBoot.efi` 6 GiB DRAM clamp + dynamic HD `ramfb`, coalesced `xm2v-server`, Guest Agent & WebView2 Studio UI.**
+  - Patched `DarwinBoot.efi` (`tools/vm/efi/darwinboot-dynamic-ram-and-ramfb.patch`): dynamically clamps `/chosen/darwinboot-memory-limit` and `/chosen/dram-size` to UEFI `GetMemoryMap()` and the XNU `k27` native 4 KiB L2 early-bootstrap ceiling (`0x40000000 + 0x180000000 = 0x1C0000000`, 6.0 GiB), eliminating the green-bar boot hang at `>6 GiB` (`-m 7680` and `-m 6144` both reach `Darwin Kernel` in `12 s` with `1,493,757` free pages). Also programs `etc/ramfb` from QEMU `fw_cfg` `opt/macos.res` to unlock native `1280×800`–`1920×1080` scanout (`DroidVMDisplay` verified at `1280×800`, 16 FPS, mean 61.7 ms, `0` dropped, `0` stalled).
+  - Coalesced worker `answer2()` replies (`<= 64 KiB`) and `run_mux()` frame headers in `tools/vm/vgpu/xm2v-server-win.c` (`0` CB errors / `0` crashes across 13 concurrent Adreno `dzn` worker clients).
+  - Added zero-dependency native JXA macOS Guest Agent (`tools/vm/guest/macos-guest-agent.js`, using `/usr/bin/curl` to avoid deprecated `NSURLConnection` / ATS issues) and Aqua LaunchAgent (`tools/vm/guest/com.snapdragon.guestagent.plist`).
+  - Replaced the legacy single-file WPF launcher (`MacOSVMManager.cs`) with the native ARM64 `.NET 10` + Chromium `WebView2` **`macOS 27 Studio`** app (`tools/vm/windows/MacOSVMManager/`): cloud-dashboard bento UI with live SVG telemetry area charts, Basic/Advanced configuration tabs, RFC 4918 WebDAV server (with `Expect: 100-continue`, chunked `PUT`, `getetag`, trailing `/` on collections, and quota properties), QMP socket lock/shutdown fix, hidden QEMU cold boot with live progress bar until Setup/Desktop readiness, Instant Standby (`stop` `6 ms` / `cont` `2 ms`, `~0%` CPU), and `204 s` cold boot measured to the live `1280×800` Finder desktop (`docs/assets/macos-27-desktop.png`, `docs/assets/vm-manager-ui.png`).
+  - Diagnosed three remaining guest-side items for users running `install-guest-tools.command`: (1) `com.apple.audio.coreaudiod` / `audiomxd` disabled in base `disabled.plist`, (2) cached `/Library/Preferences/com.apple.windowserver.displays.plist` constraining layout to `800px` inside `1280×800`, and (3) `org.vm.diag.plist` running `log show --last boot` during early boot.
+
 **Next steps, in order:**
 
 1. Interactively test post-progress-bar desktop login (`macos` / `macos`) and apps inside

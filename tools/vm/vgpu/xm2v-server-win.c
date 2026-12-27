@@ -269,9 +269,18 @@ static void rd(void *p, size_t n) {
 static void answer2(uint64_t req, const void *a, uint64_t an, const void *b, uint64_t bn) {
     struct xr_ans h = { req, an + bn };
     pthread_mutex_lock(&wr_mu);
-    if (!send_all(g_fd, &h, sizeof(h)) ||
-        (an && !send_all(g_fd, a, (size_t)an)) ||
-        (bn && !send_all(g_fd, b, (size_t)bn))) {
+    if (an + bn <= 65536) {
+        uint8_t stack[sizeof(h) + 65536];
+        memcpy(stack, &h, sizeof(h));
+        if (an) memcpy(stack + sizeof(h), a, (size_t)an);
+        if (bn) memcpy(stack + sizeof(h) + (size_t)an, b, (size_t)bn);
+        if (!send_all(g_fd, stack, sizeof(h) + (size_t)(an + bn))) {
+            pthread_mutex_unlock(&wr_mu);
+            ExitProcess(0);
+        }
+    } else if (!send_all(g_fd, &h, sizeof(h)) ||
+               (an && !send_all(g_fd, a, (size_t)an)) ||
+               (bn && !send_all(g_fd, b, (size_t)bn))) {
         pthread_mutex_unlock(&wr_mu);
         ExitProcess(0);
     }
@@ -1150,8 +1159,9 @@ static int run_mux(const char *addr, int port) {
 
     size_t cap = sizeof(struct xnudrm_hdr) + XNUDRM_MAX_MSG;
     uint8_t *in_buf = (uint8_t *)malloc(cap);
-    uint8_t *out_buf = (uint8_t *)malloc(cap);
-    if (!in_buf || !out_buf) return 1;
+    uint8_t *out_frame = (uint8_t *)malloc(4 + cap);
+    if (!in_buf || !out_frame) return 1;
+    uint8_t *out_buf = out_frame + 4;
 
     SOCKET clients[MAX_CLIENTS];
     for (int i = 0; i < MAX_CLIENTS; i++) clients[i] = INVALID_SOCKET;
@@ -1273,7 +1283,8 @@ static int run_mux(const char *addr, int port) {
                           h->op, h->client, (unsigned long long)h->arg0, h->payload_len, (unsigned long long)hc_dt);
             }
             uint32_t rep_len = (uint32_t)(sizeof(*rh) + rh->payload_len);
-            if (!send_all(qs, &rep_len, 4) || !send_all(qs, out_buf, rep_len)) break;
+            memcpy(out_frame, &rep_len, 4);
+            if (!send_all(qs, out_frame, 4 + rep_len)) break;
         }
         logf_line("xm2v-server --mux: QEMU virtio-serial disconnected\n");
         closesocket(qs);

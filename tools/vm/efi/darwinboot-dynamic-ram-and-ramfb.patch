@@ -1,0 +1,442 @@
+--- a/DarwinBootPkg/Driver/DarwinBoot.c
++++ b/DarwinBootPkg/Driver/DarwinBoot.c
+@@ -185,7 +185,7 @@
+ 
+ STATIC
+ BOOLEAN
+-AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINT64 *WindowSize, UINT64 *MemoryLimit, BOOLEAN *KeepPacked)
++AdtNode (CONST UINT8 *Data, UINTN Size, UINTN *Offset, UINTN Depth, UINTN ParentPath, UINTN *RamdiskOffset, UINTN *TrustCacheOffset, UINT64 *WindowSize, UINT64 *MemoryLimit, UINTN *DramSizeOffset, BOOLEAN *KeepPacked)
+ {
+   UINT32 Properties;
+   UINT32 Children;
+@@ -196,6 +196,7 @@
+   UINTN  TrustCandidate;
+   UINTN  MemoryCandidate;
+   UINTN  LimitCandidate;
++  UINTN  DramCandidate;
+   CONST UINT8 *Name;
+   UINTN  NameLength;
+ 
+@@ -205,6 +206,7 @@
+   TrustCandidate = MAX_UINTN;
+   MemoryCandidate = MAX_UINTN;
+   LimitCandidate = MAX_UINTN;
++  DramCandidate = MAX_UINTN;
+   if ((Depth > 64) || (Size - *Offset < 8)) { return FALSE; }
+   Properties = U32 (Data + *Offset);
+   Children = U32 (Data + *Offset + 4);
+@@ -242,6 +244,10 @@
+       if ((LimitCandidate != MAX_UINTN) || (Length != 8)) { return FALSE; }
+       LimitCandidate = *Offset;
+     }
++    if (AsciiStrCmp ((CONST CHAR8 *)(Data + *Offset - 36), "dram-size") == 0) {
++      if ((DramCandidate != MAX_UINTN) || (Length != 8)) { return FALSE; }
++      DramCandidate = *Offset;
++    }
+     *Offset += Length;
+     if (ALIGN_VALUE (*Offset, 4) > Size) { return FALSE; }
+     *Offset = ALIGN_VALUE (*Offset, 4);
+@@ -267,9 +273,13 @@
+     if ((Path != 1) || (*MemoryLimit != 0)) { return FALSE; }
+     *MemoryLimit = U64 (Data + LimitCandidate);
+   }
++  if ((Path == 1) && (DramCandidate != MAX_UINTN)) {
++    if (*DramSizeOffset != MAX_UINTN) { return FALSE; }
++    *DramSizeOffset = DramCandidate;
++  }
+   if (Children > (Size - *Offset) / 8) { return FALSE; }
+   for (Index = 0; Index < Children; Index++) {
+-    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, WindowSize, MemoryLimit, KeepPacked)) { return FALSE; }
++    if (!AdtNode (Data, Size, Offset, Depth + 1, Path, RamdiskOffset, TrustCacheOffset, WindowSize, MemoryLimit, DramSizeOffset, KeepPacked)) { return FALSE; }
+   }
+   return TRUE;
+ }
+@@ -396,6 +406,288 @@
+     }
+     X += Cell;
+   }
++}
++
++
++#define QEMU_FW_CFG_BASE        0x09020000ULL
++#define QEMU_FW_CFG_DATA        (QEMU_FW_CFG_BASE + 0x00ULL)
++#define QEMU_FW_CFG_SEL         (QEMU_FW_CFG_BASE + 0x08ULL)
++#define QEMU_FW_CFG_DMA         (QEMU_FW_CFG_BASE + 0x10ULL)
++#define QEMU_FW_CFG_SIG         0x0000U
++#define QEMU_FW_CFG_ID          0x0001U
++#define QEMU_FW_CFG_FILE_DIR    0x0019U
++#define FW_CFG_DMA_CTL_ERROR    0x01U
++#define FW_CFG_DMA_CTL_READ     0x02U
++#define FW_CFG_DMA_CTL_SELECT   0x08U
++#define FW_CFG_DMA_CTL_WRITE    0x10U
++#define RAMFB_FOURCC_XR24       0x34325258U
++#define GUEST_DRAM_BASE         0x40000000ULL
++#define MAX_K27_DRAM_END        (GUEST_DRAM_BASE + 0x180000000ULL)
++
++#pragma pack (1)
++typedef struct {
++  UINT32  Control;
++  UINT32  Length;
++  UINT64  Address;
++} FW_CFG_DMA_ACCESS;
++
++typedef struct {
++  UINT32  Size;
++  UINT16  Select;
++  UINT16  Reserved;
++  CHAR8   Name[56];
++} FW_CFG_FILE;
++
++typedef struct {
++  UINT64  Address;
++  UINT32  FourCC;
++  UINT32  Flags;
++  UINT32  Width;
++  UINT32  Height;
++  UINT32  Stride;
++} RAMFB_CFG;
++#pragma pack ()
++
++STATIC EFI_GUID mQemuRamfbVendorGuid = {
++  0x557423a1, 0x63ab, 0x406c, { 0xbe, 0x7e, 0x91, 0xcd, 0xbc, 0x08, 0xc4, 0x57 }
++};
++
++STATIC
++BOOLEAN
++IsQemuRamfbPresent (VOID)
++{
++  EFI_HANDLE               *Handles;
++  UINTN                    Count;
++  UINTN                    Index;
++  EFI_DEVICE_PATH_PROTOCOL *Dp;
++  BOOLEAN                  Found;
++
++  Handles = NULL;
++  Count = 0;
++  Found = FALSE;
++  if (EFI_ERROR (gBS->LocateHandleBuffer (ByProtocol, &gEfiGraphicsOutputProtocolGuid, NULL, &Count, &Handles))) {
++    return FALSE;
++  }
++  for (Index = 0; Index < Count && !Found; Index++) {
++    if (!EFI_ERROR (gBS->HandleProtocol (Handles[Index], &gEfiDevicePathProtocolGuid, (VOID **)&Dp)) && Dp != NULL) {
++      while ((Dp->Type != 0x7f) && ((UINTN)Dp->Length[0] | ((UINTN)Dp->Length[1] << 8)) >= 4) {
++        UINTN NodeLen = (UINTN)Dp->Length[0] | ((UINTN)Dp->Length[1] << 8);
++        if ((Dp->Type == 1) && (Dp->SubType == 4) && (NodeLen >= 20) &&
++            (CompareMem ((CONST UINT8 *)Dp + 4, &mQemuRamfbVendorGuid, sizeof (EFI_GUID)) == 0)) {
++          Found = TRUE;
++          break;
++        }
++        Dp = (EFI_DEVICE_PATH_PROTOCOL *)((UINT8 *)Dp + NodeLen);
++      }
++    }
++  }
++  if (Handles != NULL) { FreePool (Handles); }
++  return Found;
++}
++
++STATIC
++BOOLEAN
++FwCfgDma (UINT32 Control, VOID *Buffer, UINT32 Length)
++{
++  volatile FW_CFG_DMA_ACCESS Access;
++  UINT32                     Status;
++  UINTN                      Spins;
++
++  Access.Control = SwapBytes32 (Control);
++  Access.Length  = SwapBytes32 (Length);
++  Access.Address = SwapBytes64 ((UINT64)(UINTN)Buffer);
++  MemoryFence ();
++  *(volatile UINT64 *)(UINTN)QEMU_FW_CFG_DMA = SwapBytes64 ((UINT64)(UINTN)&Access);
++  MemoryFence ();
++  for (Spins = 0; Spins < 100000000U; Spins++) {
++    Status = SwapBytes32 (Access.Control);
++    if ((Status & FW_CFG_DMA_CTL_ERROR) != 0) { return FALSE; }
++    if (Status == 0) { MemoryFence (); return TRUE; }
++  }
++  return FALSE;
++}
++
++STATIC
++BOOLEAN
++ParseResolution (CONST CHAR8 *Text, UINTN Len, UINT32 *OutW, UINT32 *OutH)
++{
++  UINTN   I;
++  UINT32  W = 0;
++  UINT32  H = 0;
++  BOOLEAN InH = FALSE;
++
++  for (I = 0; I < Len; I++) {
++    CHAR8 C = Text[I];
++    if ((C == 0) || (C == '\n') || (C == '\r') || (C == ' ')) { break; }
++    if ((C == 'x') || (C == 'X')) {
++      if (InH || W == 0) { return FALSE; }
++      InH = TRUE;
++      continue;
++    }
++    if ((C < '0') || (C > '9')) { return FALSE; }
++    if (!InH) { W = W * 10U + (UINT32)(C - '0'); }
++    else      { H = H * 10U + (UINT32)(C - '0'); }
++    if (W > 4096U || H > 4096U) { return FALSE; }
++  }
++  if (!InH || W < 640U || W > 3840U || H < 480U || H > 2160U || (W & 1U) || (H & 1U)) {
++    return FALSE;
++  }
++  *OutW = W;
++  *OutH = H;
++  return TRUE;
++}
++
++STATIC
++EFI_STATUS
++TrySetupFwCfgRamfb (UINT64 Video[6], EFI_PHYSICAL_ADDRESS *OutFbBase)
++{
++  UINT8                Sig[4];
++  UINT8                IdBuf[4];
++  UINT32               Id;
++  UINT32               CountBe;
++  UINT32               Count;
++  UINT32               Idx;
++  UINT16               RamfbSel;
++  UINT32               RamfbSize;
++  UINT16               ResSel;
++  UINT32               ResSize;
++  FW_CFG_FILE          Entry;
++  CHAR8                ResText[32];
++  UINT32               Width;
++  UINT32               Height;
++  UINT64               FbBytes;
++  EFI_PHYSICAL_ADDRESS FbBase;
++  EFI_STATUS           Status;
++  RAMFB_CFG            Cfg;
++
++  *OutFbBase = 0;
++  if (!IsQemuRamfbPresent ()) { return EFI_NOT_FOUND; }
++
++  *(volatile UINT16 *)(UINTN)QEMU_FW_CFG_SEL = SwapBytes16 (QEMU_FW_CFG_SIG);
++  MemoryFence ();
++  for (Idx = 0; Idx < 4; Idx++) { Sig[Idx] = *(volatile UINT8 *)(UINTN)QEMU_FW_CFG_DATA; }
++  if (Sig[0] != 'Q' || Sig[1] != 'E' || Sig[2] != 'M' || Sig[3] != 'U') { return EFI_NOT_FOUND; }
++
++  *(volatile UINT16 *)(UINTN)QEMU_FW_CFG_SEL = SwapBytes16 (QEMU_FW_CFG_ID);
++  MemoryFence ();
++  for (Idx = 0; Idx < 4; Idx++) { IdBuf[Idx] = *(volatile UINT8 *)(UINTN)QEMU_FW_CFG_DATA; }
++  Id = (UINT32)IdBuf[0] | ((UINT32)IdBuf[1] << 8) | ((UINT32)IdBuf[2] << 16) | ((UINT32)IdBuf[3] << 24);
++  if ((Id & 0x02U) == 0) { return EFI_UNSUPPORTED; }
++
++  CountBe = 0;
++  if (!FwCfgDma (FW_CFG_DMA_CTL_READ | FW_CFG_DMA_CTL_SELECT | ((UINT32)QEMU_FW_CFG_FILE_DIR << 16), &CountBe, 4)) {
++    return EFI_DEVICE_ERROR;
++  }
++  Count = SwapBytes32 (CountBe);
++  if (Count == 0 || Count > 1024U) { return EFI_NOT_FOUND; }
++
++  RamfbSel = 0; RamfbSize = 0;
++  ResSel = 0;   ResSize = 0;
++  for (Idx = 0; Idx < Count; Idx++) {
++    ZeroMem (&Entry, sizeof (Entry));
++    if (!FwCfgDma (FW_CFG_DMA_CTL_READ, &Entry, sizeof (Entry))) { return EFI_DEVICE_ERROR; }
++    Entry.Name[55] = 0;
++    if (AsciiStrCmp (Entry.Name, "etc/ramfb") == 0) {
++      RamfbSel = SwapBytes16 (Entry.Select);
++      RamfbSize = SwapBytes32 (Entry.Size);
++    } else if (AsciiStrCmp (Entry.Name, "opt/macos.res") == 0) {
++      ResSel = SwapBytes16 (Entry.Select);
++      ResSize = SwapBytes32 (Entry.Size);
++    }
++  }
++  if (RamfbSel == 0 || RamfbSize != sizeof (RAMFB_CFG) || ResSel == 0 || ResSize == 0 || ResSize >= sizeof (ResText)) {
++    return EFI_NOT_FOUND;
++  }
++
++  ZeroMem (ResText, sizeof (ResText));
++  if (!FwCfgDma (FW_CFG_DMA_CTL_READ | FW_CFG_DMA_CTL_SELECT | ((UINT32)ResSel << 16), ResText, ResSize)) {
++    return EFI_DEVICE_ERROR;
++  }
++  if (!ParseResolution (ResText, ResSize, &Width, &Height)) {
++    Print (L"DARWINBOOT: opt/macos.res invalid; keeping default GOP\n");
++    return EFI_INVALID_PARAMETER;
++  }
++
++  FbBytes = (UINT64)Width * (UINT64)Height * 4ULL;
++  FbBase = 0x47FFFFFFULL;
++  Status = gBS->AllocatePages (AllocateMaxAddress, EfiReservedMemoryType, EFI_SIZE_TO_PAGES (FbBytes), &FbBase);
++  if (EFI_ERROR (Status)) {
++    FbBase = 0x4FFFFFFFULL;
++    Status = gBS->AllocatePages (AllocateMaxAddress, EfiReservedMemoryType, EFI_SIZE_TO_PAGES (FbBytes), &FbBase);
++  }
++  if (EFI_ERROR (Status)) {
++    Status = gBS->AllocatePages (AllocateAnyPages, EfiReservedMemoryType, EFI_SIZE_TO_PAGES (FbBytes), &FbBase);
++  }
++  if (EFI_ERROR (Status)) { return Status; }
++  ZeroMem ((VOID *)(UINTN)FbBase, (UINTN)FbBytes);
++
++  Cfg.Address = SwapBytes64 (FbBase);
++  Cfg.FourCC  = SwapBytes32 (RAMFB_FOURCC_XR24);
++  Cfg.Flags   = 0;
++  Cfg.Width   = SwapBytes32 (Width);
++  Cfg.Height  = SwapBytes32 (Height);
++  Cfg.Stride  = SwapBytes32 (Width * 4U);
++  if (!FwCfgDma (FW_CFG_DMA_CTL_WRITE | FW_CFG_DMA_CTL_SELECT | ((UINT32)RamfbSel << 16), &Cfg, sizeof (Cfg))) {
++    gBS->FreePages (FbBase, EFI_SIZE_TO_PAGES (FbBytes));
++    return EFI_DEVICE_ERROR;
++  }
++
++  Video[0] = FbBase;
++  Video[1] = 1;
++  Video[2] = (UINT64)Width * 4ULL;
++  Video[3] = Width;
++  Video[4] = Height;
++  Video[5] = 32;
++  *OutFbBase = FbBase;
++  Print (L"DARWINBOOT: ramfb configured via opt/macos.res -> %ux%u @ 0x%lx\n", Width, Height, FbBase);
++  return EFI_SUCCESS;
++}
++
++STATIC
++UINT64
++FindActualRamLimit (VOID)
++{
++  EFI_MEMORY_DESCRIPTOR *Map;
++  EFI_MEMORY_DESCRIPTOR *Desc;
++  UINTN                 Capacity;
++  UINTN                 Size;
++  UINTN                 Key;
++  UINTN                 Stride;
++  UINTN                 Offset;
++  UINT64                MaxEnd;
++
++  Map = NULL;
++  Capacity = 0;
++  MaxEnd = 0;
++  if (EFI_ERROR (GetMap (&Map, &Capacity, &Size, &Key, &Stride))) {
++    if (Map != NULL) { FreePool (Map); }
++    return 0;
++  }
++  for (Offset = 0; Offset + Stride <= Size; Offset += Stride) {
++    Desc = (EFI_MEMORY_DESCRIPTOR *)((UINT8 *)Map + Offset);
++    if (Desc->PhysicalStart < GUEST_DRAM_BASE || Desc->NumberOfPages == 0) { continue; }
++    switch (Desc->Type) {
++    case EfiLoaderCode:
++    case EfiLoaderData:
++    case EfiBootServicesCode:
++    case EfiBootServicesData:
++    case EfiRuntimeServicesCode:
++    case EfiRuntimeServicesData:
++    case EfiConventionalMemory:
++    case EfiACPIReclaimMemory:
++    case EfiACPIMemoryNVS:
++    case EfiReservedMemoryType:
++      if (Desc->NumberOfPages < (MAX_UINT64 - Desc->PhysicalStart) / EFI_PAGE_SIZE) {
++        UINT64 End = Desc->PhysicalStart + EFI_PAGES_TO_SIZE (Desc->NumberOfPages);
++        if (End < 0x1000000000ULL && End > MaxEnd) { MaxEnd = End; }
++      }
++      break;
++    default:
++      break;
++    }
++  }
++  FreePool (Map);
++  return MaxEnd & ~0x1fffffULL;
+ }
+ 
+ STATIC
+@@ -482,7 +774,10 @@
+   UINT64                          Used;
+   UINT64                          WindowSize;
+   UINT64                          MemoryLimit;
++  UINT64                          ActualLimit;
+   UINT64                          KernelMemory;
++  UINTN                           DramSizeOffset;
++  EFI_PHYSICAL_ADDRESS            CustomFbBase;
+   UINT64                          RamdiskAddress;
+   UINTN                           RamdiskOffset;
+   UINTN                           RamdiskBytes;
+@@ -547,8 +842,11 @@
+   TrustCacheOffset = MAX_UINTN;
+   WindowSize = 0;
+   MemoryLimit = 0;
++  ActualLimit = 0;
++  DramSizeOffset = MAX_UINTN;
++  CustomFbBase = 0;
+   KeepPacked = FALSE;
+-  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &WindowSize, &MemoryLimit, &KeepPacked) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
++  if (!AdtNode (Tree, TreeSize, &Offset, 0, 3, &RamdiskOffset, &TrustCacheOffset, &WindowSize, &MemoryLimit, &DramSizeOffset, &KeepPacked) || (Offset != TreeSize)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (KeepPacked && (!RamdiskPacked || (RamdiskOffset == MAX_UINTN))) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+   if (WindowSize == 0) { WindowSize = WINDOW_SIZE; }
+   if (Kernel.Base > MAX_UINT64 - WindowSize) { Status = EFI_LOAD_ERROR; goto Fail; }
+@@ -573,19 +871,37 @@
+     Status = EFI_COMPROMISED_DATA;
+     goto Fail;
+   }
+-  Status = ReadBootVideo (Video);
+-  if (EFI_ERROR (Status)) { goto Fail; }
++  if (EFI_ERROR (TrySetupFwCfgRamfb (Video, &CustomFbBase))) {
++    Status = ReadBootVideo (Video);
++    if (EFI_ERROR (Status)) { goto Fail; }
++  }
++  ActualLimit = FindActualRamLimit ();
++  if ((ActualLimit > GUEST_DRAM_BASE + SIZE_512MB) && (WindowSize + SIZE_256MB > ActualLimit - GUEST_DRAM_BASE)) {
++    UINT64 MaxWin = (ActualLimit - GUEST_DRAM_BASE - SIZE_256MB) & ~0x1fffffULL;
++    if (MaxWin >= SIZE_512MB) { WindowSize = MaxWin; }
++  }
+   Status = AllocateWindow (&Kernel, WindowSize, &Address);
+   if (EFI_ERROR (Status)) { goto Fail; }
+   //
+-  // /chosen/darwinboot-memory-limit: the kernel owns RAM up to that address, not only the loaded window. What lies past the
+-  // window is free or firmware boot-services memory, which ExitBootServices releases; XNU never calls UEFI runtime services.
+-  // The window sits at the bottom of RAM, so the kernel's memory stays one run from its physical base.
++  // /chosen/darwinboot-memory-limit: clamp to the actual physical RAM reported by UEFI and k27 6 GiB bootstrap ceiling.
+   //
++  if (ActualLimit > Address) {
++    if ((MemoryLimit == 0) || (MemoryLimit > ActualLimit)) { MemoryLimit = ActualLimit; }
++  }
++  if (MemoryLimit > MAX_K27_DRAM_END) {
++    MemoryLimit = MAX_K27_DRAM_END;
++  }
++  if ((CustomFbBase >= Address) && (CustomFbBase < MemoryLimit)) {
++    MemoryLimit = (CustomFbBase & ~0x1fffffULL);
++  }
+   KernelMemory = WindowSize;
+   if (MemoryLimit != 0) {
+-    if ((MemoryLimit <= Address + WindowSize) || ((MemoryLimit & (SIZE_16KB - 1)) != 0)) { Status = EFI_COMPROMISED_DATA; goto Fail; }
+-    KernelMemory = MemoryLimit - Address;
++    if ((MemoryLimit & (SIZE_16KB - 1)) != 0) { MemoryLimit &= ~(SIZE_16KB - 1); }
++    if (MemoryLimit > Address + WindowSize) {
++      KernelMemory = MemoryLimit - Address;
++    } else if (MemoryLimit > Address) {
++      KernelMemory = WindowSize;
++    }
+   }
+   ArgsAddress = ALIGN_VALUE (Address + Kernel.End - Kernel.Base, SIZE_16KB);
+   TreeAddress = ArgsAddress + EFI_PAGE_SIZE;
+@@ -612,6 +928,9 @@
+   Args->DeviceTreeLength = (UINT32)TreeSize;
+   CopyMem (Args->CommandLine, CommandLine, sizeof (CommandLine));
+   CopyMem ((VOID *)(UINTN)TreeAddress, Tree, TreeSize);
++  if ((DramSizeOffset != MAX_UINTN) && (MemoryLimit > GUEST_DRAM_BASE)) {
++    WriteUnaligned64 ((UINT64 *)(UINTN)(TreeAddress + DramSizeOffset), MemoryLimit - GUEST_DRAM_BASE);
++  }
+   if (Request->Ramdisk != NULL) {
+     if (KeepPacked) { CopyMem ((VOID *)(UINTN)RamdiskAddress, Request->Ramdisk, Request->RamdiskSize); }
+     else { CopyRamdisk ((VOID *)(UINTN)RamdiskAddress, Request->Ramdisk, Request->RamdiskSize, RamdiskPacked); }
+@@ -630,8 +949,8 @@
+   Root->Close (Root); Root = NULL;
+   Status = GetMap (&Map, &Capacity, &MapSize, &Key, &Stride);
+   if (EFI_ERROR (Status)) { goto Fail; }
+-  Print (L"DARWINBOOT: ARM64 va=0x%lx pa=0x%lx args=0x%lx entry=0x%lx owned=0x%lx\n",
+-         Kernel.Base, Address, ArgsAddress, Address + Kernel.Entry - Kernel.Base, (UINT64)WindowSize);
++  Print (L"DARWINBOOT: ARM64 va=0x%lx pa=0x%lx args=0x%lx entry=0x%lx owned=0x%lx actual=0x%lx kmem=0x%lx\n",
++         Kernel.Base, Address, ArgsAddress, Address + Kernel.Entry - Kernel.Base, (UINT64)WindowSize, ActualLimit, KernelMemory);
+   Print (L"DARWINBOOT: video base=0x%lx display=%lu row=%lu width=%lu height=%lu depth=%lu\n",
+          Video[0], Video[1], Video[2], Video[3], Video[4], Video[5]);
+   Print (L"DARWINBOOT: inputs validated; exiting boot services\n");
+--- a/DarwinBootPkg/Driver/DarwinBoot.inf
++++ b/DarwinBootPkg/Driver/DarwinBoot.inf
+@@ -34,6 +34,7 @@
+   gEfiSimpleFileSystemProtocolGuid ## CONSUMES
+   gEfiLoadedImageProtocolGuid ## CONSUMES
+   gEfiGraphicsOutputProtocolGuid ## CONSUMES
++  gEfiDevicePathProtocolGuid ## CONSUMES
+ 
+ [Guids]
+   gEfiFileInfoGuid
