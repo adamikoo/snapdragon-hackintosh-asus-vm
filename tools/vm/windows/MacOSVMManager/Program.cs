@@ -40,6 +40,7 @@ internal static class Program
 
         if (args.Length >= 2 && args[0] == "--snapshot")
         {
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             string outPath = args[1];
@@ -73,6 +74,7 @@ internal static class Program
 
         try
         {
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             using var ctrl = new VmController(VmController.ResolveBaseDir());
@@ -112,8 +114,8 @@ internal sealed class StudioForm : Form
 
         Text = "macOS 27 Studio";
         Icon = _icon;
-        Size = new Size(1240, 800);
-        MinimumSize = new Size(1024, 680);
+        Size = new Size(1220, 740);
+        MinimumSize = new Size(980, 640);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = _ctrl.IsDark ? Color.FromArgb(11, 17, 32) : Color.FromArgb(244, 246, 250);
         AllowDrop = true;
