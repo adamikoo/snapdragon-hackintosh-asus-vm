@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/assets/elite-circuit.webp" alt="Snapdragon X Elite" width="100%">
-</p>
+
 
 <h1 align="center">Snapdragon Hackintosh · macOS 27 Studio</h1>
 
