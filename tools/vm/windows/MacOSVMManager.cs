@@ -869,10 +869,11 @@ namespace MacOSVMManager
                     <TextBlock x:Name='LblDiskGB' Grid.Column='2' Text='15 GB' FontWeight='SemiBold' VerticalAlignment='Center' HorizontalAlignment='Right'/>
                   </Grid>
                   <WrapPanel>
-                    <Button x:Name='BtnCreateDisk' Style='{StaticResource BtnPrimary}' Content='Create Data Disk' Margin='0,0,10,0'/>
-                    <Button x:Name='BtnSaveStorage' Style='{StaticResource BtnSecondary}' Content='Save Settings' Margin='0,0,10,0'/>
-                    <Button x:Name='BtnResetNvram' Style='{StaticResource BtnSecondary}' Content='Reset NVRAM' Margin='0,0,10,0'/>
-                    <Button x:Name='BtnOpenFolder' Style='{StaticResource BtnSecondary}' Content='Open VM Folder'/>
+                    <Button x:Name='BtnCreateDisk' Style='{StaticResource BtnPrimary}' Content='Create Data Disk' Margin='0,0,10,8'/>
+                    <Button x:Name='BtnSaveStorage' Style='{StaticResource BtnSecondary}' Content='Save Settings' Margin='0,0,10,8'/>
+                    <Button x:Name='BtnResetNvram' Style='{StaticResource BtnSecondary}' Content='Reset NVRAM' Margin='0,0,10,8'/>
+                    <Button x:Name='BtnWipeSetup' Style='{StaticResource BtnDanger}' Content='Wipe &amp; Run Setup' Margin='0,0,10,8'/>
+                    <Button x:Name='BtnOpenFolder' Style='{StaticResource BtnSecondary}' Content='Open VM Folder' Margin='0,0,0,8'/>
                   </WrapPanel>
                 </StackPanel>
               </Border>
@@ -1084,6 +1085,7 @@ namespace MacOSVMManager
             F<Button>("BtnSaveStorage").Click += (s, e) => { SaveConfig(); AddLog("sys", "Storage settings saved."); };
             F<Button>("BtnCreateDisk").Click += (s, e) => CreateDataDisk();
             F<Button>("BtnResetNvram").Click += (s, e) => ResetNvram();
+            F<Button>("BtnWipeSetup").Click += (s, e) => WipeAndRunSetup();
             F<Button>("BtnOpenFolder").Click += (s, e) => Process.Start("explorer.exe", _baseDir);
 
             F<Button>("BtnFiltAll").Click += (s, e) => SetLogFilter("all");
@@ -1530,7 +1532,8 @@ namespace MacOSVMManager
                 UseShellExecute = false,
                 RedirectStandardError = true,
                 RedirectStandardOutput = true,
-                CreateNoWindow = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
                 WorkingDirectory = _baseDir
             };
             try
@@ -1951,6 +1954,55 @@ namespace MacOSVMManager
             catch (Exception ex) { AddLog("sys", "NVRAM reset error: " + ex.Message); }
         }
 
+        private void WipeAndRunSetup()
+        {
+            var ans = MessageBox.Show(
+                "Reset macOS VM back to the GUI Setup Assistant?\n\n" +
+                "This will:\n" +
+                "  1. Reset UEFI NVRAM to clean defaults\n" +
+                "  2. Restore os-full.clean.raw if a clean backup exists, OR remove /var/db/.AppleSetupDone via SSH when macOS is running\n" +
+                "  3. Optionally recreate your user data virtual disk\n\n" +
+                "Continue?",
+                "Wipe & Run macOS Setup Assistant",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (ans != MessageBoxResult.Yes) return;
+
+            bool vmRunning = _qemuProc != null && !_qemuProc.HasExited;
+            if (vmRunning)
+            {
+                string res = RunSsh("rm -f /var/db/.AppleSetupDone && sudo reboot", null, 5000);
+                if (res != null)
+                {
+                    AddLog("sys", "Removed /var/db/.AppleSetupDone and triggered macOS Setup Assistant reboot.");
+                    return;
+                }
+                AddLog("sys", "SSH unavailable while VM is running — stopping VM to reset NVRAM and check clean backup.");
+                StopVm();
+            }
+
+            string srcVars = Path.Combine(_baseDir, "qemu", "share", "edk2-aarch64-vars.fd");
+            string dstVars = Path.Combine(_baseDir, "edk2-aarch64-vars-dual.fd");
+            try { if (File.Exists(srcVars)) File.Copy(srcVars, dstVars, true); AddLog("sys", "NVRAM reset cleanly."); }
+            catch (Exception ex) { AddLog("sys", "NVRAM reset error: " + ex.Message); }
+
+            var cfg = ReadConfig();
+            string cleanBackup = Path.Combine(_baseDir, "apfs-work", "os-full.clean.raw");
+            if (File.Exists(cleanBackup) && File.Exists(cfg.RootDiskPath))
+            {
+                try
+                {
+                    File.Copy(cleanBackup, cfg.RootDiskPath, true);
+                    AddLog("sys", "Restored clean macOS container from os-full.clean.raw — next boot enters Setup Assistant.");
+                }
+                catch (Exception ex) { AddLog("sys", "Restore backup error: " + ex.Message); }
+            }
+            else
+            {
+                AddLog("sys", "No os-full.clean.raw backup found. Boot macOS with Remote Login (SSH) enabled, then click 'Wipe & Run Setup' to delete /var/db/.AppleSetupDone automatically.");
+            }
+        }
+
         private void SetState(bool running, bool paused)
         {
             _btnStart.IsEnabled = !running;
@@ -2079,9 +2131,28 @@ namespace MacOSVMManager
             using (var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\SnapdragonMacOSVMManager_Show"))
             {
                 if (!createdNew) { showEvent.Set(); return; }
-                var app = new Application();
-                var ctl = new MainController(showEvent);
-                app.Run(ctl.Window);
+                string crashLog = Path.Combine(ResolveBaseDir(), "manager-crash.log");
+                AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                {
+                    try { File.AppendAllText(crashLog, "[" + DateTime.Now.ToString("s") + "] UNHANDLED: " + e.ExceptionObject + Environment.NewLine); } catch { }
+                };
+                try
+                {
+                    var app = new Application();
+                    app.DispatcherUnhandledException += (s, e) =>
+                    {
+                        try { File.AppendAllText(crashLog, "[" + DateTime.Now.ToString("s") + "] DISPATCHER: " + e.Exception + Environment.NewLine); } catch { }
+                        MessageBox.Show("Unexpected error (logged to manager-crash.log):\n\n" + e.Exception.Message, "macOS 27 VM Control Center", MessageBoxButton.OK, MessageBoxImage.Error);
+                        e.Handled = true;
+                    };
+                    var ctl = new MainController(showEvent);
+                    app.Run(ctl.Window);
+                }
+                catch (Exception ex)
+                {
+                    try { File.AppendAllText(crashLog, "[" + DateTime.Now.ToString("s") + "] FATAL: " + ex + Environment.NewLine); } catch { }
+                    MessageBox.Show("Failed to start macOS 27 VM Control Center:\n\n" + ex.Message, "macOS 27 VM Control Center", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
             }
         }
     }
