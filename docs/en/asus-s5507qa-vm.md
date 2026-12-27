@@ -157,29 +157,37 @@ VirtualBox, VMware and Hyper-V cannot run this guest (section 2.1), so the QEMU 
 two zero-admin desktop front-ends:
 
 - **`tools/vm/windows/MacOSVMManager.cs` → `MacOSVMManager.exe` (recommended):**
-  modern obsidian dark **WPF Control Center** (high-DPI, sidebar navigation, zero external
-  dependencies, compiled with Windows' built-in `csc.exe` + WPF references) deployed with a
-  companion `vm-base.txt` pointing to `<workspace>\build\vm`. Features:
-  - **Overview:** status pill, **Start macOS / Pause (0% CPU) / Resume (<1s) / Stop / Screenshot**,
-    live **CPU / RAM / vGPU Workers / Integration** telemetry, and whole-window **Drag & Drop**
+  **Parallels Desktop 20-inspired WPF Control Center** (light-first with Light/Dark theme
+  toggle, crisp vector `<Path>` icons with zero font-glyph glitches, real vector Apple logo
+  in header/window/tray icon, smooth page transitions, Windows 11 DWM rounded corners, zero
+  external dependencies, compiled with Windows' built-in `csc.exe` + WPF references) and
+  deployed with a companion `vm-base.txt` pointing to `<workspace>\build\vm`. Features:
+  - **Overview:** status pill, **Start macOS / Pause (0% CPU) / Resume (<1s) / Shut Down /
+    Stop / Max Out / Screenshot** (QMP `screendump` encoded directly to PNG), live
+    **CPU / RAM / vGPU Workers / Integration** telemetry, and whole-window **Drag & Drop**
     file sharing.
+  - **Hardware Auto-Tuning ("Max Out for This Device"):** detects host cores & RAM via
+    Win32 `GlobalMemoryStatusEx`, sets `cpus=8` / up to `8192 MB` (7680 MB = 50% safe cap
+    on 16 GB hosts) with `whpx`, `dzn` vGPU, `dsound` audio, and **Balanced** / **Battery
+    Saver** presets. Upgraded runtime ADT ceiling to **8 GiB** (`--dram-size 0x200000000
+    --panic-region none`) and `unixnu.toml` to `cpus=8` (`timeout = 0`).
   - **Apps & Coherence (Shared Start Menu):** one-click launcher for Finder, Safari, Terminal,
     System Settings, Activity Monitor, TextEdit, Notes, Preview via SSH (`127.0.0.1:2222`),
     **Pin Apps to Desktop** (creates real `.lnk` shortcuts using `--launch-app`), quick key
     combos (`Cmd+Space`, `Cmd+Tab`, `Cmd+Q`, fullscreen), and **Open SSH Shell**.
-  - **Sharing & Clipboard:** built-in zero-admin **Shared Folder HTTP Bridge**
-    (`http://127.0.0.1:8787`, macOS Safari `http://10.0.2.2:8787`) with HTML5 download and
-    drag-and-drop upload back to Windows; **Shared Clipboard** (`pbcopy`/`pbpaste` over SSH
-    with Push/Pull buttons and optional background sync); SSH connection tester.
-  - **Hardware & GPU:** RAM (`2048`–`12288` MB) and vCPU (`1`–`12`) sliders with host-safety
-    feedback, Accelerator (`whpx`/`tcg`), Display Controller, Adreno X1-85 vGPU toggle +
-    Backend (`auto`/`dzn`/`qcvk`), VirtIO-SND Audio (`dsound`/`sdl`/`none`), QEMU path, extra flags.
-  - **Storage & Disks:** Boot ESP, root container (`Read-Only` toggle), User Data virtual disk
-    (`Attach` toggle), **Create Data Disk** (`1`–`256` GB via `qemu-img`), **Reset NVRAM**,
-    **Open VM Folder**.
+  - **Sharing & Guest Tools:** **Generate Guest Tools** (`install-guest-tools.command` in
+    the Shared Folder, installs host Ed25519 SSH key, enables Remote Login, restores full
+    transparency effects, creates Desktop shortcut); built-in zero-admin **Shared Folder HTTP
+    Bridge** (`http://127.0.0.1:8787`, macOS Safari `http://10.0.2.2:8787`) with download and
+    upload; **Shared Clipboard** (`pbcopy`/`pbpaste` over SSH); SSH connection tester.
+  - **Storage & Backups:** Boot ESP, root container (`Read-Only` toggle), User Data virtual
+    disk (`Attach` toggle), **Create Data Disk** (`1`–`256` GB via `qemu-img`), **Create Clean
+    Backup** (`os-full.clean.raw`), **Reset NVRAM**, **Wipe & Run Setup**, **Open VM Folder**.
   - **Console & Logs:** monospace streaming log with **All / QEMU / vGPU / Sharing** filter pills.
-  - **System Tray:** Pause/Resume (`stop` 2.5 ms / `cont` 0.6 ms), macOS Apps submenu, Sharing
-    submenu, Screenshot, Stop VM, Exit.
+  - **System Tray:** Pause/Resume (`stop` 6.4 ms / `cont` 0.7 ms), macOS Apps submenu, Sharing
+    submenu, Screenshot, Force Stop, Exit.
+  - **`xm2v-server-win.c` optimization:** `select()` 1 ms wake-on-data wait (`{0, 1000}`) on
+    `XNUDRM_IOCTL` RX polling eliminates busy-spin VMExits when waiting on Adreno D3D12 work.
 - **`tools/vm/windows/setup-vm.ps1` + `macos-vm.ps1`:** PowerShell setup/wrapper scripts
   and `config/vm-config.default.json` (kept intact and verified by `test_profiles.py`).
 

@@ -1247,7 +1247,7 @@ static int run_mux(const char *addr, int port) {
                         fd_set rfds;
                         FD_ZERO(&rfds);
                         FD_SET(cfd, &rfds);
-                        struct timeval tv = { 0, 0 };
+                        struct timeval tv = { 0, 1000 };
                         int sel = select(0, &rfds, NULL, NULL, &tv);
                         if (sel > 0) {
                             int r = recv(cfd, (char *)rpayload, (int)max, 0);
